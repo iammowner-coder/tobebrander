@@ -2,3 +2,8 @@
 research/raw/
 research/text/
 research/clean/
+research/musinsa/raw/
+research/musinsa/*.json
+research/musinsa/*.csv
+research/musinsa/images/
+research/musinsa/*.jsonl
