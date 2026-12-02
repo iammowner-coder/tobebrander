@@ -248,7 +248,8 @@ function sheet_(name) {
   const ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
   return ss.getSheetByName(name);
 }
-function must_(cond, what) { if (!cond) throw new Error(what + " 확인이 필요해요"); }
+// what 이 "…요"로 끝나면 그대로, 아니면 "… 확인이 필요해요"
+function must_(cond, what) { if (!cond) throw new Error(/요$/.test(what) ? what : what + " 확인이 필요해요"); }
 function rand_(n) { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let s = ""; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
 // 파일·폴더 이름에 못 쓰는 글자 빼기
 function clean_(v, max) { return String(v || "").replace(/[\\/:*?"<>|#%\r\n\t]/g, "").replace(/\s+/g, " ").trim().slice(0, max); }

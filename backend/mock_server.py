@@ -45,7 +45,7 @@ def append(sheet, row):
 
 def must(c, what):
     if not c:
-        raise ValueError(what + " 확인이 필요해요")
+        raise ValueError(what if what.endswith("요") else what + " 확인이 필요해요")
 
 
 def create(o):
