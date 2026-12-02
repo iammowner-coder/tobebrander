@@ -7,3 +7,17 @@ research/musinsa/*.json
 research/musinsa/*.csv
 research/musinsa/images/
 research/musinsa/*.jsonl
+research/higgsfield/**/original/
+research/higgsfield/**/input/
+research/higgsfield/**/output/
+research/higgsfield/**/thumbs/
+research/higgsfield/**/cutout_test/
+research/higgsfield/**/cutout_test_birefnet/
+
+# 모의 서버 저장물
+backend/.mock_data/
+
+# 업로드 시안 캡처(발표용)는 올리지 않음
+upload/deck-img/
+upload/shots/
+__pycache__/

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>사진 올리고 신청하기 · tobebrander</title>
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="upload.css?v=20261202" />
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="logo" href="../index.html">tobebrander</a>
+      <ol class="steps" id="steps">
+        <li data-step="1">카테고리</li>
+        <li data-step="2">사진 올리기</li>
+        <li data-step="3">신청 정보</li>
+        <li data-step="4">보내기</li>
+      </ol>
+    </div>
+  </header>
+
+  <div class="testbar" id="testbar">테스트 모드 · 시트와 드라이브 폴더에 <b>테스트</b>로 표시돼요</div>
+
+  <!-- 1. 카테고리 -->
+  <main id="s1" class="screen">
+    <div class="narrow">
+      <h1>어떤 옷인가요?</h1>
+      <p class="lead">고른 옷에 맞춰 올릴 사진 칸이 달라져요.</p>
+      <div class="tabs" id="bigTabs"></div>
+      <div class="chips" id="catChips"></div>
+      <p class="note">옷 1장마다 한 번씩 신청해요. 여러 벌이면 신청이 끝난 뒤 <b>다른 옷도 신청하기</b>를 눌러 주세요.</p>
+    </div>
+  </main>
+
+  <!-- 2. 사진 올리기 -->
+  <main id="s2" class="screen" hidden>
+    <div class="wrap">
+      <div class="head2">
+        <div>
+          <p class="crumb" id="crumb"></p>
+          <h1 class="h2">사진 올리기</h1>
+          <p class="lead sm">옷 그림에서 부위를 누르거나, 옆 칸에 바로 올려 주세요. 강조하고 싶은 부분은 <b>★ 이 부분 강조</b>를 켜 주세요.</p>
+        </div>
+        <div class="head2-r"><button class="btn btn-gray btn-sm" id="testFill" hidden>테스트 사진으로 채우기</button><div class="prog" id="prog"></div></div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="col left" id="colL"></div>
+        <div class="figure" id="figure">
+          <div class="face" role="tablist">
+            <button data-face="front" class="on">앞면</button>
+            <button data-face="back">뒷면</button>
+          </div>
+          <svg id="garment" viewBox="0 0 400 440" aria-label="옷 그림"></svg>
+          <div class="legend"><span class="lgi"><span class="lg e"></span>아직</span><span class="lgi"><span class="lg u"></span>올림</span><span class="lgi"><span class="lg s"></span>강조</span></div>
+          <div class="addbox"><button class="add-part" id="addPart">+ 부위 추가</button><p class="add-hint" id="addHint"></p></div>
+        </div>
+        <div class="col right" id="colR"></div>
+        <svg class="leaders" id="leaders"></svg>
+      </div>
+
+      <section class="whole">
+        <h3>옷 전체 사진</h3>
+        <p class="whole-note">투명 배경 누끼는 이 사진에서 따요. <b>단색 바닥</b>에 <b>옷 전체가 잘리지 않게</b>, 의자·책상 같은 <b>다른 물건 없이</b> 찍어 주세요. 진한 그림자도 옷의 일부로 잡힐 수 있어요.</p>
+        <div class="grid4" id="wholeGrid"></div>
+      </section>
+
+      <section class="cuts">
+        <div class="cuts-head">
+          <h3>이 사진으로 받게 될 누끼 7컷</h3>
+          <p>강조한 부위가 먼저 들어가고, 남은 자리는 이 옷에서 많이 찍는 부위 순서로 채워져요. 세부 컷은 올린 클로즈업 사진을 보고 만들어서, 사진이 없는 부위는 들어가지 않아요. 부위를 많이 추가해도 세부 자리는 5개예요.</p>
+        </div>
+        <ol class="cutrow" id="cutRow"></ol>
+      </section>
+
+      <div class="bar">
+        <span id="barMsg"></span>
+        <button class="btn" id="toS3" disabled>다음: 신청 정보</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 3. 신청 정보 -->
+  <main id="s3" class="screen" hidden>
+    <div class="narrow">
+      <h1>신청 정보</h1>
+      <p class="lead">사진을 확인한 뒤 결제와 제작 일정을 이메일로 안내해 드려요.</p>
+      <form id="orderForm" class="form" novalidate>
+        <div class="frow">
+          <label><span>브랜드명 <i>필수</i></span><input name="brand" required maxlength="40" autocomplete="organization" placeholder="예: 투비브랜더" /></label>
+          <label>담당자 이름<input name="who" maxlength="20" autocomplete="name" /></label>
+        </div>
+        <div class="frow">
+          <label><span>받을 이메일 <i>필수</i></span><input name="email" type="email" required maxlength="80" autocomplete="email" placeholder="name@brand.com" /></label>
+          <label>연락처<input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="010-0000-0000" /></label>
+        </div>
+        <label>브랜드 인스타그램<input name="instagram" maxlength="40" placeholder="@" /></label>
+        <fieldset class="pk">
+          <legend>패키지</legend>
+          <label class="opt"><input type="radio" name="pkg" value="image" checked /><span><b>이미지 팩</b> 누끼 7 + 모델 컨셉샷 5<em>129,900원</em></span></label>
+          <label class="opt"><input type="radio" name="pkg" value="full" /><span><b>풀 패키지</b> 이미지 팩 + 시즌 숏폼 1편<em>399,900원</em></span></label>
+        </fieldset>
+        <label>요청 사항<textarea name="memo" rows="3" maxlength="500" placeholder="원하는 분위기, 피해야 할 표현 등"></textarea></label>
+        <div class="sum" id="orderSum"></div>
+        <div class="consent">
+          <label class="chk"><input type="checkbox" name="consent" /> <span>개인정보 수집·이용에 동의해요 <i>필수</i></span></label>
+          <details><summary>내용 보기</summary>
+            <p><b>수집 항목</b> 브랜드명, 담당자 이름, 이메일, 연락처, 인스타그램, 올린 사진<br /><b>목적</b> 신청 확인, 결제·제작 안내, 결과물 전달<br /><b>보관 기간</b> 제작 완료 후 1년, 요청하면 바로 삭제해요<br />동의하지 않으면 신청할 수 없어요.</p>
+          </details>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn btn-gray" id="back2">사진 다시 보기</button>
+          <button type="submit" class="btn">신청하고 사진 보내기</button>
+        </div>
+        <p class="msg" id="formMsg" role="alert"></p>
+      </form>
+    </div>
+  </main>
+
+  <!-- 4. 보내기 -->
+  <main id="s4" class="screen" hidden>
+    <div class="narrow">
+      <h1>사진을 보내고 있어요</h1>
+      <p class="lead">다 보낼 때까지 이 창을 닫지 말아 주세요.</p>
+      <div class="sendbox">
+        <div class="sendtop"><span id="sendMsg" role="status"></span><b id="sendCount"></b></div>
+        <div class="track"><div class="bar-in" id="sendBar"></div></div>
+        <ul class="sendlist" id="sendList"></ul>
+        <div class="btns">
+          <button class="btn btn-gray" id="sendBack" hidden>신청 정보로 돌아가기</button>
+          <button class="btn" id="sendRetry" hidden>못 보낸 사진 다시 보내기</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 5. 완료 -->
+  <main id="s5" class="screen" hidden>
+    <div class="narrow center">
+      <h1>신청이 접수됐어요</h1>
+      <p class="ordno">신청 번호 <b id="doneId"></b></p>
+      <p class="lead">사진을 확인한 뒤 <b id="doneMail"></b>(으)로 결제와 일정을 안내해 드려요. 다시 찍어야 할 사진이 있으면 그때 함께 알려 드려요.</p>
+      <p class="test-note" id="doneTest" hidden>테스트 신청이에요. <a id="doneFolder" target="_blank" rel="noopener">드라이브 폴더 열기</a></p>
+      <div class="btns center-btns">
+        <button class="btn" id="another">다른 옷도 신청하기</button>
+        <a class="btn btn-gray" href="../index.html">처음 화면으로</a>
+      </div>
+      <details class="handoff">
+        <summary>보낸 내용 보기</summary>
+        <pre id="orderJson"></pre>
+      </details>
+    </div>
+  </main>
+
+  <input type="file" id="file" accept="image/*" hidden />
+  <script src="api.js?v=20261202"></script>
+  <script src="config.js?v=20261202"></script>
+  <script src="drawings.js?v=20261202"></script>
+  <script src="upload.js?v=20261202"></script>
+</body>
+</html>

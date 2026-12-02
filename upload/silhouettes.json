@@ -1,0 +1,1262 @@
+{
+ "_설명": "실루엣 = 옷 그림 1개 + 업로드 칸 구성 1벌. 세부 카테고리는 실루엣 하나에 연결되고, 자기 데이터로 부위 순서만 바꾼다. part 코드는 조사(attrs) 라벨과 같다. need: req=필수, ifany=있으면 필수, opt=선택",
+ "common": [
+  {
+   "id": "full_front",
+   "name": "전체 앞",
+   "face": "front",
+   "need": "req"
+  },
+  {
+   "id": "full_back",
+   "name": "전체 뒤",
+   "face": "back",
+   "need": "req"
+  },
+  {
+   "id": "full_side",
+   "name": "전체 옆",
+   "face": "front",
+   "need": "opt"
+  },
+  {
+   "id": "fabric",
+   "name": "원단 클로즈업",
+   "part": "FABRIC",
+   "face": "front",
+   "need": "opt"
+  },
+  {
+   "id": "extra",
+   "name": "기타 부위(직접 입력)",
+   "part": "OTHER",
+   "face": "front",
+   "need": "opt",
+   "max": 2
+  }
+ ],
+ "silhouettes": {
+  "TEE_SS": {
+   "name": "반소매 티",
+   "slots": [
+    [
+     "neck_f",
+     "넥라인(앞)",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "sleeve",
+     "소매",
+     "SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "print_f",
+     "가슴 로고·프린트",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "neck_b",
+     "넥 뒤·라벨",
+     "LABEL",
+     "back",
+     "opt"
+    ],
+    [
+     "print_b",
+     "등판 프린트",
+     "LOGO",
+     "back",
+     "ifany"
+    ]
+   ],
+   "cats": [
+    "001001",
+    "017016005",
+    "017016011"
+   ]
+  },
+  "TANK": {
+   "name": "민소매",
+   "slots": [
+    [
+     "neck_f",
+     "넥라인(앞)",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "armhole",
+     "암홀(진동 둘레)",
+     "SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "print_f",
+     "가슴 로고·프린트",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "neck_b",
+     "넥 뒤·라벨",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "001011",
+    "017016003"
+   ]
+  },
+  "PULL_LS": {
+   "name": "긴소매 풀오버",
+   "slots": [
+    [
+     "neck_f",
+     "넥라인(앞)",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝·시보리",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "print_f",
+     "가슴 로고·프린트",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "sleeve",
+     "소매(팔 전체)",
+     "SLEEVE",
+     "front",
+     "opt"
+    ],
+    [
+     "hem",
+     "밑단·밑단 시보리",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "neck_b",
+     "넥 뒤·라벨",
+     "LABEL",
+     "back",
+     "opt"
+    ],
+    [
+     "print_b",
+     "등판 프린트",
+     "LOGO",
+     "back",
+     "ifany"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "ifany"
+    ],
+    [
+     "closure",
+     "반집업·단추 여밈",
+     "ZIPPER|BUTTON",
+     "front",
+     "ifany"
+    ]
+   ],
+   "cats": [
+    "001010",
+    "001005",
+    "001006",
+    "001008",
+    "017016002",
+    "017016004",
+    "017016001",
+    "017016010",
+    "017016008"
+   ]
+  },
+  "HOODIE": {
+   "name": "후드 풀오버",
+   "slots": [
+    [
+     "hood",
+     "후드(끈·안쪽 포함)",
+     "HOOD",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝·시보리",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "print_f",
+     "가슴 로고·프린트",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "pocket",
+     "캥거루 주머니",
+     "POCKET",
+     "front",
+     "ifany"
+    ],
+    [
+     "hem",
+     "밑단 시보리",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "hood_b",
+     "후드 뒤·라벨",
+     "LABEL",
+     "back",
+     "opt"
+    ],
+    [
+     "print_b",
+     "등판 프린트",
+     "LOGO",
+     "back",
+     "ifany"
+    ]
+   ],
+   "cats": [
+    "001004",
+    "017016007"
+   ]
+  },
+  "POLO": {
+   "name": "카라 티(피케)",
+   "slots": [
+    [
+     "collar",
+     "카라",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "placket",
+     "앞 단추 여밈",
+     "BUTTON",
+     "front",
+     "req"
+    ],
+    [
+     "sleeve",
+     "소매·소매끝",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "가슴 로고·자수",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "hem",
+     "밑단(트임)",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "neck_b",
+     "넥 뒤·라벨",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "001003",
+    "017016006"
+   ]
+  },
+  "SHIRT": {
+   "name": "셔츠",
+   "slots": [
+    [
+     "collar",
+     "카라",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "placket",
+     "앞 단추 여밈",
+     "BUTTON",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매 커프스",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "가슴 주머니",
+     "POCKET",
+     "front",
+     "ifany"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "yoke_b",
+     "등 요크·주름",
+     "BACK",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "넥 라벨",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "001002"
+   ]
+  },
+  "JKT_ZIP": {
+   "name": "지퍼 재킷",
+   "slots": [
+    [
+     "zipper",
+     "지퍼(위 끝·풀러)",
+     "ZIPPER",
+     "front",
+     "req"
+    ],
+    [
+     "collar",
+     "카라·넥",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고·패치",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "lining",
+     "안감",
+     "LINING",
+     "front",
+     "opt"
+    ],
+    [
+     "hem",
+     "밑단·스트링",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "back_d",
+     "등판 디테일",
+     "BACK",
+     "back",
+     "ifany"
+    ],
+    [
+     "snap",
+     "단추·스냅",
+     "BUTTON",
+     "front",
+     "ifany"
+    ],
+    [
+     "hood",
+     "후드",
+     "HOOD",
+     "front",
+     "ifany"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002001",
+    "002006",
+    "002018",
+    "002019",
+    "002015",
+    "002002",
+    "002025",
+    "002023",
+    "017018002",
+    "017018008",
+    "017018007",
+    "017018003",
+    "017018009",
+    "017018017"
+   ]
+  },
+  "HOOD_ZIP": {
+   "name": "후드 집업",
+   "slots": [
+    [
+     "hood",
+     "후드(끈 포함)",
+     "HOOD",
+     "front",
+     "req"
+    ],
+    [
+     "zipper",
+     "지퍼",
+     "ZIPPER",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝·시보리",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "opt"
+    ],
+    [
+     "print_b",
+     "등판 프린트",
+     "LOGO",
+     "back",
+     "ifany"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002022",
+    "017018016"
+   ]
+  },
+  "JKT_BTN": {
+   "name": "단추 재킷·카디건",
+   "slots": [
+    [
+     "button",
+     "단추·스냅",
+     "BUTTON",
+     "front",
+     "req"
+    ],
+    [
+     "collar",
+     "카라·넥",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고·와펜",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "lining",
+     "안감",
+     "LINING",
+     "front",
+     "opt"
+    ],
+    [
+     "back_d",
+     "등판 디테일",
+     "BACK",
+     "back",
+     "ifany"
+    ],
+    [
+     "zipper",
+     "지퍼",
+     "ZIPPER",
+     "front",
+     "ifany"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002017",
+    "002014",
+    "002004",
+    "002020",
+    "017018006",
+    "017018010"
+   ]
+  },
+  "BLAZER": {
+   "name": "블레이저",
+   "slots": [
+    [
+     "lapel",
+     "라펠·카라",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "button",
+     "앞 단추",
+     "BUTTON",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니(가슴·플랩)",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매 단추",
+     "CUFF|SLEEVE",
+     "front",
+     "opt"
+    ],
+    [
+     "lining",
+     "안감·안주머니",
+     "LINING",
+     "front",
+     "opt"
+    ],
+    [
+     "vent",
+     "뒤트임",
+     "BACK",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002003",
+    "017018019"
+   ]
+  },
+  "COAT": {
+   "name": "코트",
+   "slots": [
+    [
+     "lapel",
+     "라펠·카라",
+     "COLLAR",
+     "front",
+     "req"
+    ],
+    [
+     "button",
+     "단추",
+     "BUTTON",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝",
+     "CUFF|SLEEVE",
+     "front",
+     "opt"
+    ],
+    [
+     "lining",
+     "안감",
+     "LINING",
+     "front",
+     "opt"
+    ],
+    [
+     "belt",
+     "벨트",
+     "WAIST",
+     "front",
+     "ifany"
+    ],
+    [
+     "vent",
+     "뒤트임·등판",
+     "BACK",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002007",
+    "002024",
+    "002008",
+    "002009",
+    "017018011"
+   ]
+  },
+  "PADDING": {
+   "name": "패딩",
+   "slots": [
+    [
+     "zipper",
+     "지퍼·여밈",
+     "ZIPPER",
+     "front",
+     "req"
+    ],
+    [
+     "hood",
+     "후드·카라",
+     "HOOD",
+     "front",
+     "req"
+    ],
+    [
+     "quilt",
+     "퀼팅·충전 볼륨",
+     "FABRIC",
+     "front",
+     "req"
+    ],
+    [
+     "cuff",
+     "소매끝",
+     "CUFF|SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "opt"
+    ],
+    [
+     "logo",
+     "로고·패치",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "lining",
+     "안감",
+     "LINING",
+     "front",
+     "opt"
+    ],
+    [
+     "snap",
+     "단추·스냅",
+     "BUTTON",
+     "front",
+     "ifany"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002012",
+    "002013",
+    "002027001",
+    "017018014",
+    "017018015",
+    "017018013"
+   ]
+  },
+  "VEST": {
+   "name": "베스트",
+   "slots": [
+    [
+     "zipper",
+     "지퍼·단추 여밈",
+     "ZIPPER",
+     "front",
+     "req"
+    ],
+    [
+     "armhole",
+     "암홀",
+     "SLEEVE|CUFF",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "collar",
+     "넥·카라",
+     "COLLAR",
+     "front",
+     "opt"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM",
+     "front",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "002027002",
+    "002021",
+    "017018018",
+    "017018001"
+   ]
+  },
+  "PANTS": {
+   "name": "긴바지(앞여밈)",
+   "slots": [
+    [
+     "waist",
+     "허리(단추·지퍼 여밈)",
+     "WAIST",
+     "front",
+     "req"
+    ],
+    [
+     "pocket_f",
+     "앞주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM|CUFF|LEG",
+     "front",
+     "req"
+    ],
+    [
+     "pocket_b",
+     "뒷주머니",
+     "POCKET",
+     "back",
+     "req"
+    ],
+    [
+     "label",
+     "허리 라벨·패치",
+     "LABEL",
+     "back",
+     "ifany"
+    ],
+    [
+     "stitch",
+     "봉제선·워싱",
+     "FABRIC",
+     "front",
+     "opt"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ]
+   ],
+   "cats": [
+    "003007",
+    "003002",
+    "003008",
+    "003006",
+    "017020012",
+    "017020001"
+   ]
+  },
+  "PANTS_BAND": {
+   "name": "밴딩 팬츠",
+   "slots": [
+    [
+     "waist",
+     "허리 밴드·끈",
+     "WAIST",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "hem",
+     "밑단(시보리·지퍼)",
+     "HEM|CUFF|LEG",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "pocket_b",
+     "뒷주머니",
+     "POCKET",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "003004",
+    "017020004",
+    "017020003",
+    "017020006"
+   ]
+  },
+  "SHORTS": {
+   "name": "숏팬츠",
+   "slots": [
+    [
+     "waist",
+     "허리(밴드·끈·여밈)",
+     "WAIST",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM|CUFF|LEG",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "inner",
+     "안쪽 이너",
+     "LINING",
+     "front",
+     "ifany"
+    ],
+    [
+     "pocket_b",
+     "뒷주머니",
+     "POCKET",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "003009",
+    "017020002",
+    "017022002"
+   ]
+  },
+  "LEGGINGS": {
+   "name": "레깅스·타이츠",
+   "slots": [
+    [
+     "waist",
+     "허리 밴드",
+     "WAIST",
+     "front",
+     "req"
+    ],
+    [
+     "leg",
+     "다리 라인·봉제선",
+     "LEG|HEM",
+     "front",
+     "req"
+    ],
+    [
+     "hem",
+     "발목 밑단",
+     "HEM|CUFF|LEG",
+     "front",
+     "opt"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "ifany"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "003005",
+    "017020007",
+    "017020010",
+    "017022005"
+   ]
+  },
+  "ONEPIECE": {
+   "name": "점프슈트·오버올",
+   "slots": [
+    [
+     "bib",
+     "가슴판·멜빵",
+     "CHEST",
+     "front",
+     "req"
+    ],
+    [
+     "closure",
+     "여밈(지퍼·버클)",
+     "ZIPPER",
+     "front",
+     "req"
+    ],
+    [
+     "pocket",
+     "주머니",
+     "POCKET",
+     "front",
+     "req"
+    ],
+    [
+     "hem",
+     "밑단",
+     "HEM|CUFF|LEG",
+     "front",
+     "opt"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "back_d",
+     "등판·멜빵 뒤",
+     "BACK",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "003010",
+    "017020011",
+    "017020005"
+   ]
+  },
+  "SWIM_TOP": {
+   "name": "래시가드·수트",
+   "slots": [
+    [
+     "neck_f",
+     "넥·지퍼",
+     "ZIPPER",
+     "front",
+     "req"
+    ],
+    [
+     "sleeve",
+     "소매·소매끝",
+     "SLEEVE",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고·프린트",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "seam",
+     "봉제선·패널",
+     "LEG",
+     "front",
+     "opt"
+    ],
+    [
+     "back_d",
+     "등판",
+     "BACK",
+     "back",
+     "opt"
+    ],
+    [
+     "label",
+     "라벨·태그",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "017022003",
+    "017022011",
+    "017022001"
+   ]
+  },
+  "SWIM_BTM": {
+   "name": "수영복 하의",
+   "slots": [
+    [
+     "waist",
+     "허리 밴드·끈",
+     "WAIST",
+     "front",
+     "req"
+    ],
+    [
+     "leg",
+     "다리 라인",
+     "LEG",
+     "front",
+     "req"
+    ],
+    [
+     "logo",
+     "로고",
+     "LOGO",
+     "front",
+     "ifany"
+    ],
+    [
+     "label",
+     "라벨·안감",
+     "LABEL",
+     "back",
+     "opt"
+    ]
+   ],
+   "cats": [
+    "017022009",
+    "017022008",
+    "017022006"
+   ]
+  }
+ },
+ "sets": {
+  "_설명": "세트는 상의 실루엣 + 하의 실루엣을 함께 불러온다",
+  "017021": [
+   "PULL_LS",
+   "PANTS_BAND"
+  ],
+  "017022004": [
+   "SWIM_TOP",
+   "SWIM_BTM"
+  ]
+ }
+}

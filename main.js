@@ -7,8 +7,7 @@ const CONFIG = {
   newTotal: 399900,
   // 기존 촬영 7단계별 비용 (원). 합이 oldTotal과 같아야 한다. ※ 임시값 — 확정 필요
   stepCosts: [300000, 600000, 400000, 700000, 300000, 300000, 400000],
-  // 상담 폼 접수 주소 (예: Formspree, Google Apps Script). 비어 있으면 전송하지 않는다.
-  formEndpoint: "",
+  // 문의 폼은 업로드 페이지와 같은 접수 서버(upload/api.js 의 TB_API.url)로 보낸다.
 };
 // ==============================================
 
@@ -207,20 +206,15 @@ form.addEventListener("submit", async (e) => {
     msg.textContent = "브랜드명과 이메일을 확인해 주세요.";
     return;
   }
-  if (!CONFIG.formEndpoint) {
+  if (!window.TB_API || !TB_API.url) {
     msg.textContent = "신청 접수 연결을 준비 중입니다. 잠시 후 다시 시도해 주세요.";
     return;
   }
   msg.textContent = "보내는 중…";
   try {
-    const res = await fetch(CONFIG.formEndpoint, {
-      method: "POST",
-      body: data,
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) throw new Error(res.status);
+    await TB_API.post({ action: "inquiry", inquiry: Object.fromEntries(data) });
     form.reset();
-    msg.textContent = "접수되었습니다. 곧 연락드리겠습니다.";
+    msg.textContent = "문의가 접수되었습니다. 곧 연락드리겠습니다.";
   } catch {
     msg.textContent = "전송에 실패했습니다. 잠시 후 다시 시도해 주세요.";
   }
