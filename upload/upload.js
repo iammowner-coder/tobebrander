@@ -4,7 +4,15 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MAX_EMPH = 3, MAX_ADD = 3, K = 20; // 강조 최대 개수, 부위 추가 최대 개수, 카테고리 데이터가 적을 때 대분류 비중에 기대는 정도
 const MAX_FILE = 50 * 1024 * 1024, SHRINK_OVER = 14 * 1024 * 1024; // 받는 최대 크기, 이보다 크면 줄여서 보냄
-const PRICE = { image: 129900, full: 399900 };
+const PRICE = { image: 129900, content: 249900, full: 399900 };
+const KEYS = ["image", "content", "full"];
+// 수량 할인: 5개 이상 5%, 10개 이상 10% (main.js와 같게)
+const rateFor = (n) => (n >= 10 ? 0.1 : n >= 5 ? 0.05 : 0);
+const totalOf = (pkgs) => Math.floor((pkgs.reduce((a, k) => a + PRICE[k], 0) * (1 - rateFor(pkgs.length))) / 100) * 100;
+let LIST = [], gi = 0; // 신청하는 옷들: {pkg, state:{catCode,S,ADDS}|null, done}
+const PK = { image: "이미지 팩", content: "콘텐츠 팩", full: "풀 패키지" };
+const plan = { image: 0, content: 0, full: 1 };
+const won = (n) => n.toLocaleString("ko-KR") + "원";
 const TEST = API.test; // ?test=1 이면 테스트 신청 (시트·폴더에 테스트로 표시)
 
 const TIPS = {
@@ -42,7 +50,9 @@ $("#catChips").onclick = (e) => { const b = e.target.closest("button.live"); if 
 let screen = 1;
 function go(n) {
   screen = n;
-  ["s1", "s2", "s3", "s4", "s5"].forEach((id, i) => ($("#" + id).hidden = i + 1 !== n));
+  ["s0", "s1", "s2", "s3", "s4", "s5"].forEach((id, i) => ($("#" + id).hidden = i !== n));
+  document.querySelectorAll("[data-garment]").forEach((el) => (el.textContent = LIST[gi] ? `옷 ${gi + 1}/${LIST.length} · ${PK[LIST[gi].pkg]}` : ""));
+  document.querySelectorAll('[data-nav="prev"]').forEach((b) => (b.hidden = gi === 0));
   document.querySelectorAll("#steps li").forEach((li) => {
     const k = +li.dataset.step, cur = Math.min(n, 4); li.className = k === cur ? "on" : k < cur ? "done" : "";
   });
@@ -68,14 +78,25 @@ function hotRank() {
 }
 
 // ---------- 2. 사진 올리기 ----------
-function openCat(code) {
+function use(code) { // 화면 없이 그 종류의 설정만 불러온다
   catCode = code; cat = C.categories[code]; sil = C.silhouettes[cat.silhouette];
   draw = D[cat.silhouette] || D[cat.group === "바지" ? "_BOTTOM" : "_TOP"];
-  ADDS = []; placing = false;
-  S = {}; allSlots().forEach((s) => (S[s.id] = blank()));
-  face = "front"; active = null;
-  $("#crumb").textContent = `${cat.top} › ${cat.name} · 옷 그림: ${sil.name}`;
-  render(); go(2);
+  placing = false; face = "front"; active = null;
+}
+function showCat() { $(".cuts").hidden = LIST[gi].pkg === "content"; $("#crumb").textContent = `${cat.top} › ${cat.name} · 옷 그림: ${sil.name}`; render(); go(2); }
+function openCat(code) {
+  const kept = LIST[gi].state;
+  use(code);
+  if (kept?.catCode === code) ({ S, ADDS } = kept);
+  else { ADDS = []; S = {}; allSlots().forEach((s) => (S[s.id] = blank())); }
+  save(); showCat();
+}
+// 옷 여러 벌: 지금 옷을 저장하고 다른 옷을 연다
+function save() { if (cat && LIST[gi]) LIST[gi].state = { catCode, S, ADDS }; }
+function load(i) {
+  gi = i; const g = LIST[i]; g.done = false;
+  if (g.state) { use(g.state.catCode); ({ S, ADDS } = g.state); showCat(); }
+  else { cat = null; renderCats(); go(1); }
 }
 const blank = () => ({ photos: [], files: [], none: false, emph: null });
 function stateOf(id) {
@@ -223,6 +244,7 @@ function progress() {
   const unnamed = ADDS.filter((a) => S[a.id].photos.length && !a.name).length;
   const done = r === req.length && i === ifany.length && !unnamed;
   $("#toS3").disabled = !done;
+  $("#toS3").textContent = LIST.some((g, i) => i !== gi && !g.done) ? "저장하고 다음 옷" : "다음: 신청 정보";
   const left = [...req, ...ifany].filter((s) => !ok(s)).map((s) => s.name);
   $("#barMsg").textContent = done ? "필요한 사진이 다 모였어요." : left.length ? `남은 칸: ${left.slice(0, 3).join(", ")}${left.length > 3 ? ` 외 ${left.length - 3}개` : ""}` : "추가한 부위의 이름을 골라 주세요.";
 }
@@ -280,15 +302,51 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
 addEventListener("scroll", () => { if (screen === 2) drawLeaders(); }, { passive: true });
 
 // ---------- 3. 신청 정보 ----------
-$("#toS3").onclick = () => { renderSum(); go(3); };
-$("#back2").onclick = () => go(2);
+function nextGarment() {
+  const i = LIST.findIndex((g) => !g.done);
+  if (i >= 0) load(i); else { renderSum(); go(3); }
+}
+$("#toS3").onclick = () => { save(); LIST[gi].done = true; nextGarment(); };
+$("#back2").onclick = () => load(LIST.length - 1);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-nav]"); if (!b) return;
+  if (screen === 2) save();
+  if (b.dataset.nav === "plan") go(0);
+  if (b.dataset.nav === "cat") { renderCats(); go(1); }
+  if (b.dataset.nav === "prev") load(gi - 1);
+  if (b.dataset.nav === "edit") load(+b.dataset.i);
+});
+
+// ---------- 0. 상품 선택 ----------
+function renderPlan() {
+  document.querySelectorAll("#plan .pl").forEach((l) => (l.querySelector("output").textContent = plan[l.dataset.key]));
+  const pkgs = KEYS.flatMap((k) => Array(plan[k]).fill(k)), n = pkgs.length;
+  $("#planCount").textContent = n ? `패키지 ${n}개${rateFor(n) ? ` · ${rateFor(n) * 100}% 할인` : ""}` : "1개 이상 골라 주세요";
+  $("#planTotal").textContent = won(totalOf(pkgs));
+  $("#toCat").disabled = !n;
+}
+$("#plan").onclick = (e) => {
+  const b = e.target.closest("[data-step]"); if (!b) return;
+  const k = b.closest(".pl").dataset.key;
+  plan[k] = Math.min(20, Math.max(0, plan[k] + +b.dataset.step)); renderPlan();
+};
+function buildList() { // 이미 올린 옷은 같은 패키지 자리에 그대로 남긴다
+  const old = [...LIST];
+  LIST = KEYS.flatMap((pkg) => Array.from({ length: plan[pkg] }, () => {
+    const i = old.findIndex((g) => g.pkg === pkg);
+    return i >= 0 ? old.splice(i, 1)[0] : { pkg, state: null, done: false };
+  }));
+  gi = 0;
+}
+$("#toCat").onclick = () => { buildList(); nextGarment(); };
 const photoCount = () => Object.values(S).reduce((a, s) => a + s.photos.length, 0);
 function renderSum() {
-  const cuts = allocate(), pk = new FormData($("#orderForm")).get("pkg");
-  $("#orderSum").innerHTML = `<b>${esc(cat.name)}</b> · 사진 ${photoCount()}장 · 강조 ${Object.values(S).filter((s) => s.emph).length}곳
-    <ul><li>누끼 7컷: ${esc(cuts.map((c) => c.name).join(" · "))}</li><li>모델 컨셉샷 5컷${pk === "full" ? " · 시즌 숏폼 1편" : ""}</li><li>합계 <b>${PRICE[pk].toLocaleString("ko-KR")}원</b> · 결제는 사진 확인 후 이메일로 안내해요</li></ul>`;
+  const rows = LIST.map((g, i) => {
+    const slots = Object.values(g.state.S);
+    return `<li>옷 ${i + 1} · <b>${PK[g.pkg]}</b> · ${esc(C.categories[g.state.catCode].name)} · 사진 ${slots.reduce((a, s) => a + s.photos.length, 0)}장 · ${won(PRICE[g.pkg])} <button type="button" data-nav="edit" data-i="${i}">수정</button></li>`;
+  }).join("");
+  $("#orderSum").innerHTML = `<b>패키지 ${LIST.length}개</b><ul>${rows}<li>합계 <b>${won(totalOf(LIST.map((g) => g.pkg)))}</b>${rateFor(LIST.length) ? ` (${rateFor(LIST.length) * 100}% 할인)` : ""} · 결제는 사진 확인 후 이메일로 안내해요</li></ul>`;
 }
-$("#orderForm").addEventListener("change", renderSum);
 $("#orderForm").onsubmit = (e) => {
   e.preventDefault(); const f = e.target;
   const bad = !f.brand.value.trim() ? "브랜드명을 적어 주세요." : !f.email.value || !f.email.checkValidity() ? "이메일을 확인해 주세요." : !f.consent.checked ? "개인정보 수집·이용에 동의해 주세요." : "";
@@ -299,7 +357,7 @@ $("#orderForm").onsubmit = (e) => {
 };
 
 // ---------- 4. 전송 ----------
-let JOB = null; // {orderId, token, items:[{seq, slot, idx, label, status}]}
+let JOB = null; // {orders:[{meta, items, orderId, token}], items: 전체 사진} · 옷 1장 = 접수 1건
 const DIR_OF = { front: "앞", back: "뒤" };
 function buildItems() {
   const items = []; let seq = 0;
@@ -320,7 +378,7 @@ function buildItems() {
 function orderMeta(f) {
   return {
     test: TEST, brand: f.brand.value.trim(), name: f.who.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), instagram: f.instagram.value.trim(),
-    memo: f.memo.value.trim(), consent: f.consent.checked, package: new FormData(f).get("pkg"),
+    memo: f.memo.value.trim(), consent: f.consent.checked, package: LIST[gi].pkg,
     category: { code: catCode, name: cat.name, silhouette: cat.silhouette }, photoCount: photoCount(),
     slots: allSlots().filter((s) => S[s.id].photos.length || S[s.id].none).map((s) => ({ id: s.id, name: s.name, parts: s.parts, photos: S[s.id].photos.length, none: S[s.id].none || undefined,
       added: s.added ? { direction: s.added.dir, pin: s.added.pin } : undefined, emphasis: S[s.id].emph ? { type: S[s.id].emph.type, memo: S[s.id].emph.memo } : undefined })),
@@ -329,42 +387,69 @@ function orderMeta(f) {
 }
 const guard = (e) => { e.preventDefault(); e.returnValue = ""; };
 async function send() {
-  const f = $("#orderForm");
-  JOB = { orderId: null, token: null, meta: orderMeta(f), items: buildItems() };
-  go(4); renderSend("신청 정보를 보내는 중이에요…");
+  const f = $("#orderForm"), bundle = Date.now().toString(36).slice(-4).toUpperCase();
+  const orders = LIST.map((g, i) => {
+    gi = i; use(g.state.catCode); ({ S, ADDS } = g.state);
+    const meta = orderMeta(f);
+    if (LIST.length > 1) meta.memo = `[묶음 ${bundle} · ${i + 1}/${LIST.length}] ${meta.memo}`.trim();
+    if (rateFor(LIST.length)) meta.memo = `${meta.memo} [수량 할인 ${rateFor(LIST.length) * 100}% · 묶음 합계 ${won(totalOf(LIST.map((x) => x.pkg)))}]`.trim();
+    return { meta, items: buildItems(), orderId: null, token: null, finished: false };
+  });
+  JOB = { orders, items: orders.flatMap((o) => o.items) };
+  go(4); await sendAll();
+}
+async function sendAll() {
   addEventListener("beforeunload", guard);
-  try {
-    const r = await API.post({ action: "create", order: JOB.meta });
-    JOB.orderId = r.orderId; JOB.token = r.token; JOB.folderUrl = r.folderUrl;
-    await sendPhotos();
-  } catch (err) {
-    renderSend("", `신청을 시작하지 못했어요. ${err.message}`, !JOB.orderId);
+  for (const o of JOB.orders) {
+    if (o.finished) continue;
+    try {
+      if (!o.orderId) {
+        renderSend(stage(o, "이미지 분류 중…"));
+        const r = await createOrder(o.meta);
+        o.orderId = r.orderId; o.token = r.token; o.folderUrl = r.folderUrl;
+      }
+    } catch (err) {
+      const none = !JOB.orders.some((x) => x.orderId);
+      renderSend("", `신청을 보내지 못했어요. ${err.message}`, none, !none); return;
+    }
+    await sendPhotos(o);
+    const failed = o.items.filter((x) => x.status === "fail").length;
+    if (failed) { renderSend("", `${failed}장을 보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.`, false, true); return; }
+    try {
+      renderSend(stage(o, "접수 확인 중…"));
+      await API.post({ action: "finish", orderId: o.orderId, token: o.token });
+      o.finished = true; renderSend(stage(o, "접수 확인 중…"));
+    } catch (err) {
+      renderSend("", `마무리하지 못했어요. ${err.message}`, false, true); return;
+    }
+  }
+  removeEventListener("beforeunload", guard);
+  await new Promise((ok) => setTimeout(ok, 600)); // 막대가 끝까지 차는 걸 보여 준다
+  renderDone();
+}
+// 접수 서버가 콘텐츠 팩을 아직 모르면(새 버전 배포 전) 메모에 실제 상품을 적어 받는다. 배포 뒤에는 쓰이지 않는다
+async function createOrder(meta) {
+  try { return await API.post({ action: "create", order: meta }); }
+  catch (err) {
+    if (meta.package !== "content" || !/패키지/.test(err.message)) throw err;
+    const memo = `★실제 상품: 콘텐츠 팩 249,900원 (패키지·금액 칸 무시) ${meta.memo}`.trim();
+    return API.post({ action: "create", order: { ...meta, package: "image", memo } });
   }
 }
-async function sendPhotos() {
-  for (const it of JOB.items) {
+async function sendPhotos(o) {
+  for (const it of o.items) {
     if (it.status === "done") continue;
-    it.status = "sending"; renderSend(`사진을 보내는 중이에요 (${JOB.items.filter((x) => x.status === "done").length + 1}/${JOB.items.length})`);
+    it.status = "sending"; renderSend(stage(o, "업로드 중…"));
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const { data, mime, resized } = await prepare(it);
-        const r = await API.post({ action: "photo", orderId: JOB.orderId, token: JOB.token, photo: { ...it.meta, mime, resized }, data });
+        const r = await API.post({ action: "photo", orderId: o.orderId, token: o.token, photo: { ...it.meta, mime, resized }, data });
         it.status = "done"; it.name = r.name; break;
       } catch (err) {
         it.error = err.message;
         if (attempt === 3) it.status = "fail"; else await new Promise((ok) => setTimeout(ok, 800 * attempt));
       }
     }
-  }
-  const failed = JOB.items.filter((x) => x.status === "fail").length;
-  if (failed) { renderSend("", `${failed}장을 보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.`, false, true); return; }
-  try {
-    renderSend("마무리하는 중이에요…");
-    await API.post({ action: "finish", orderId: JOB.orderId, token: JOB.token });
-    removeEventListener("beforeunload", guard);
-    renderDone();
-  } catch (err) {
-    renderSend("", `마무리하지 못했어요. ${err.message}`, false, true);
   }
 }
 // 사진 → base64. 너무 크면 긴 변 4096px JPEG 로 줄인다
@@ -381,42 +466,47 @@ async function prepare(it) {
   const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
   return { data, mime, resized };
 }
+const stage = (o, text) => (JOB.orders.length > 1 ? `옷 ${JOB.orders.indexOf(o) + 1}/${JOB.orders.length} · ${text}` : text);
 function renderSend(msg, err = "", restart = false, retry = false) {
   const n = JOB.items.length, d = JOB.items.filter((x) => x.status === "done").length;
   $("#sendMsg").textContent = err || msg;
   $("#sendMsg").classList.toggle("err", !!err);
-  $("#sendBar").style.width = (n ? Math.round((d / n) * 100) : 0) + "%";
-  $("#sendCount").textContent = `${d} / ${n}장`;
-  $("#sendList").innerHTML = JOB.items.map((it) => `<li class="${it.status}"><img src="${it.url}" alt=""><span><b>${esc(it.meta.slotName)}</b>${it.meta.emphasis ? " · ★" : ""}<small>${esc(it.name || "")}</small></span><em>${{ wait: "대기", sending: "보내는 중", done: "완료", fail: "실패" }[it.status]}</em></li>`).join("");
+  // 시작하자마자 조금 채우고, 마지막 확인이 끝나야 100%가 된다
+  const pct = JOB.orders.every((o) => o.finished) ? 100 : Math.round(4 + (n ? d / n : 0) * 92);
+  $("#sendBar").style.width = pct + "%";
+  $("#sendBar").classList.toggle("run", !err);
+  $("#sendCount").textContent = `${pct}%`;
   $("#sendRetry").hidden = !retry; $("#sendBack").hidden = !restart;
 }
-$("#sendRetry").onclick = () => { JOB.items.forEach((x) => { if (x.status === "fail") x.status = "wait"; }); sendPhotos(); };
+$("#sendRetry").onclick = () => { JOB.items.forEach((x) => { if (x.status === "fail") x.status = "wait"; }); sendAll(); };
 $("#sendBack").onclick = () => { removeEventListener("beforeunload", guard); go(3); };
 
 // ---------- 5. 완료 ----------
 function renderDone() {
-  $("#doneId").textContent = JOB.orderId;
-  $("#doneMail").textContent = JOB.meta.email;
+  const first = JOB.orders[0];
+  $("#doneId").textContent = JOB.orders.map((o) => o.orderId).join(", ");
+  $("#doneMail").textContent = first.meta.email;
   $("#doneTest").hidden = !TEST;
   $("#handoff").hidden = !TEST; // 원본 데이터는 테스트 때만
-  if (TEST && JOB.folderUrl) { $("#doneFolder").href = JOB.folderUrl; }
-  $("#orderJson").textContent = JSON.stringify({ orderId: JOB.orderId, ...JOB.meta, files: JOB.items.map((x) => x.name) }, null, 2);
+  if (TEST && first.folderUrl) { $("#doneFolder").href = first.folderUrl; }
+  $("#orderJson").textContent = JSON.stringify(JOB.orders.map((o) => ({ orderId: o.orderId, ...o.meta, files: o.items.map((x) => x.name) })), null, 2);
   go(5);
 }
 $("#another").onclick = () => { const f = $("#orderForm"), keep = { b: f.brand.value, w: f.who.value, e: f.email.value, p: f.phone.value, i: f.instagram.value };
-  f.reset(); f.brand.value = keep.b; f.who.value = keep.w; f.email.value = keep.e; f.phone.value = keep.p; f.instagram.value = keep.i; JOB = null; go(1); };
+  f.reset(); f.brand.value = keep.b; f.who.value = keep.w; f.email.value = keep.e; f.phone.value = keep.p; f.instagram.value = keep.i; JOB = null; LIST = []; cat = null; gi = 0; go(0); };
 
 // ---------- 시작 ----------
-renderCats(); go(1);
 const q = new URLSearchParams(location.search);
-// 메인에서 고른 패키지를 미리 선택
-if (["image", "full"].includes(q.get("pkg"))) $("#orderForm").querySelector(`[name="pkg"][value="${q.get("pkg")}"]`).checked = true;
-if (q.get("cat") && C.categories[q.get("cat")]) openCat(q.get("cat"));
+// 메인에서 고른 패키지·수량을 그대로 가져온다
+if (KEYS.some((k) => q.has(k))) for (const k of KEYS) plan[k] = Math.min(20, Math.max(0, parseInt(q.get(k), 10) || 0));
+else if (KEYS.includes(q.get("pkg"))) for (const k of KEYS) plan[k] = k === q.get("pkg") ? 1 : 0;
+renderCats(); renderPlan(); go(0);
+if (q.get("cat") && C.categories[q.get("cat")]) { buildList(); openCat(q.get("cat")); }
 if (TEST) { $("#testFill").hidden = false; }
 $("#testFill").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "채우는 중…"; await testFill(); b.textContent = "테스트 사진으로 채우기"; b.disabled = false; };
 if (q.get("demo") && cat) testFill();
 if (q.get("face") && cat) { face = q.get("face"); render(); }
-if (q.get("step") === "3" && cat) { fillForm(); renderSum(); go(3); }
+if (q.get("step") === "3" && cat) { LIST = [LIST[0]]; save(); LIST[0].done = true; fillForm(); renderSum(); go(3); }
 function fillForm() { const f = $("#orderForm"); f.brand.value = "테스트 브랜드"; f.who.value = "테스트 담당자"; f.email.value = "test@example.com"; f.consent.checked = true; }
 
 // 테스트 사진: 칸 이름이 적힌 1200px JPEG 를 만들어 칸마다 채운다 (실제 사진 대신 흐름 확인용)

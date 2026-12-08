@@ -10,8 +10,9 @@ if (CONTACT_EMAIL) {
 
 const form = document.getElementById("contact-form");
 const msg = document.getElementById("form-msg");
-const lookbook = new URLSearchParams(location.search).get("topic") === "lookbook";
-if (lookbook) form.message.value = "룩북 패키지 사전 문의: ";
+const topic = new URLSearchParams(location.search).get("topic") || "";
+const PREFILL = { lookbook: "룩북 패키지 사전 문의: ", brochure: "서비스 소개서를 이메일로 보내 주세요.", marketing: "마케팅 상담 요청: " };
+if (PREFILL[topic]) form.message.value = PREFILL[topic];
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -28,7 +29,7 @@ form.addEventListener("submit", async (e) => {
   button.disabled = true;
   msg.textContent = "보내는 중…";
   try {
-    await TB_API.post({ action: "inquiry", inquiry: { ...Object.fromEntries(data), package: lookbook ? "lookbook" : "" } });
+    await TB_API.post({ action: "inquiry", inquiry: { ...Object.fromEntries(data), package: topic } });
     form.reset();
     msg.textContent = "상담 신청이 접수되었습니다. 곧 연락드리겠습니다.";
   } catch {

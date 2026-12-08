@@ -143,32 +143,43 @@ new IntersectionObserver(([e]) => { contactIn = e.isIntersecting; sync(); }).obs
 // ----- 옷마다 더하는 계산기 -----
 const PACKS = {
   image: { name: "이미지 팩", price: 129900, cutout: 7, concept: 5, video: 0 },
+  content: { name: "콘텐츠 팩", price: 249900, cutout: 0, concept: 0, video: 1 },
   full:  { name: "풀 패키지", price: 399900, cutout: 7, concept: 5, video: 1 },
 };
 const pick = document.getElementById("pick");
-const counts = { image: 0, full: 1 };
+const counts = { image: 0, content: 0, full: 1 };
+// 수량 할인: 5개 이상 5%, 10개 이상 10% (upload/upload.js와 같게)
+const rateFor = (n) => (n >= 10 ? 0.1 : n >= 5 ? 0.05 : 0);
+const priceFor = (c) => { const n = c.image + c.content + c.full; const sum = c.image * PACKS.image.price + c.content * PACKS.content.price + c.full * PACKS.full.price; return { n, sum, rate: rateFor(n), total: Math.floor((sum * (1 - rateFor(n))) / 100) * 100 }; };
 const sumTotal = document.getElementById("sum-total");
 let lastTotal = null;
 
 function renderPick() {
-  const items = counts.image + counts.full;
-  const cut = counts.image * PACKS.image.cutout + counts.full * PACKS.full.cutout;
-  const con = counts.image * PACKS.image.concept + counts.full * PACKS.full.concept;
-  const vid = counts.full * PACKS.full.video;
-  const total = counts.image * PACKS.image.price + counts.full * PACKS.full.price;
+  const { n: items, sum, rate, total } = priceFor(counts);
+  const cut = (counts.image + counts.full) * 7;
+  const con = (counts.image + counts.full) * 5;
+  const vid = counts.content + counts.full;
   pick.querySelectorAll(".line").forEach((l) => (l.querySelector("output").textContent = counts[l.dataset.key]));
   const lines = items === 0
-    ? [`<li class="empty">옷을 1장 이상 골라 주세요</li>`]
+    ? [`<li class="empty">1개 이상 골라 주세요</li>`]
     : [
-        `<li>옷 ${items}장<span>이미지 ${counts.image} · 풀 ${counts.full}</span></li>`,
-        `<li>누끼컷 ${cut}컷<span></span></li>`,
-        `<li>모델 컨셉샷 ${con}컷<span></span></li>`,
-        vid ? `<li>시즌 숏폼 영상 ${vid}편<span></span></li>` : "",
+        `<li>패키지 ${items}개<span>이미지 ${counts.image} · 콘텐츠 ${counts.content} · 풀 ${counts.full}</span></li>`,
+        cut ? `<li>누끼컷 ${cut}컷<span></span></li>` : "",
+        con ? `<li>모델 컨셉샷 ${con}컷<span></span></li>` : "",
+        vid ? `<li>숏폼 영상 ${vid}편<span></span></li>` : "",
+        rate ? `<li>수량 할인 ${rate * 100}%<span>−${won(sum - total)}</span></li>` : "",
       ];
   document.getElementById("sum-list").innerHTML = lines.join("");
   if (lastTotal === null || reduce) sumTotal.textContent = won(total);
   else if (total !== lastTotal) roll(sumTotal, total, { duration: 400 });
   lastTotal = total;
+  // 풀 패키지를 여러 벌 고르면, 영상을 줄인 조합을 알려 준다
+  const tip = document.getElementById("sum-tip");
+  tip.hidden = counts.full < 5;
+  if (counts.full >= 5) {
+    const alt = priceFor({ image: counts.image + counts.full, content: 2, full: 0 });
+    tip.textContent = `영상이 옷마다 필요하지 않다면: 이미지 팩 ${counts.image + counts.full} + 콘텐츠 팩 2 = ${won(alt.total)}`;
+  }
   document.getElementById("pick-go").classList.toggle("disabled", items === 0);
 }
 
@@ -181,6 +192,6 @@ pick.querySelectorAll(".line").forEach((l) => {
 });
 renderPick();
 
-// 신청 페이지로 고른 패키지를 넘긴다 (신청은 옷 1장씩)
+// 신청 페이지로 고른 수량을 그대로 넘긴다
 const pickGo = document.getElementById("pick-go");
-pickGo.addEventListener("click", () => { pickGo.href = `upload/?pkg=${counts.full ? "full" : "image"}`; });
+pickGo.addEventListener("click", () => { pickGo.href = `upload/?image=${counts.image}&content=${counts.content}&full=${counts.full}`; });

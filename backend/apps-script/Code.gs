@@ -18,7 +18,7 @@
  */
 
 const CFG = {
-  VERSION: "2026-12-02",
+  VERSION: "2026-12-09",
   ROOT_FOLDER: "tobebrander 고객데이터",
   REAL_FOLDER: "주문",
   TEST_FOLDER: "테스트",
@@ -27,7 +27,7 @@ const CFG = {
   MAX_CREATES_PER_HOUR: 60, // 1시간에 받을 수 있는 신청 수 (스팸 막기)
   TOKEN_HOURS: 6, // 업로드 열쇠 유효 시간
   NOTIFY_OWNER: false, // true 면 신청이 끝날 때 시트 주인에게 메일 알림
-  PRICES: { image: 129900, full: 399900 },
+  PRICES: { image: 129900, content: 249900, full: 399900 },
 };
 
 const SHEETS = {
@@ -103,7 +103,7 @@ function create_(o) {
     const added = (o.slots || []).filter(function (s) { return s.added; }).map(function (s) { return s.name; }).join(", ");
     sheet_("주문").appendRow(safe_([
       now, orderId, "업로드 중", test ? "테스트" : "실제", o.brand, o.name || "", o.email, o.phone || "", o.instagram || "",
-      o.category.name, o.category.code || "", o.package === "full" ? "풀 패키지" : "이미지 팩", CFG.PRICES[o.package], "대기",
+      o.category.name, o.category.code || "", { image: "이미지 팩", content: "콘텐츠 팩", full: "풀 패키지" }[o.package], CFG.PRICES[o.package], "대기",
       expected, emph, added, o.memo || "", "동의 " + Utilities.formatDate(now, "Asia/Seoul", "yyyy-MM-dd HH:mm"), folder.getUrl(), "",
     ]));
 

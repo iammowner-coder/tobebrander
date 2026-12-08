@@ -213,15 +213,6 @@ h3 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 #sendMsg.err { color: #c0392b; }
 .track { height: 8px; background: var(--b200); border-radius: 99px; margin-top: 10px; overflow: hidden; }
 .bar-in { height: 100%; width: 0; background: var(--ac); transition: width .3s; }
-.sendlist { list-style: none; display: grid; gap: 6px; margin: 14px 0; max-height: 50vh; overflow: auto; }
-.sendlist li { display: flex; align-items: center; gap: 10px; background: var(--white); border-radius: 10px; padding: 6px 10px 6px 6px; font-size: 13px; }
-.sendlist img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; flex: none; background: var(--b200); }
-.sendlist span { flex: 1; min-width: 0; }
-.sendlist small { display: block; color: var(--b400); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sendlist em { font-style: normal; font-size: 12px; color: var(--b400); flex: none; }
-.sendlist li.sending em { color: var(--ac); }
-.sendlist li.done em { color: #1e8e3e; }
-.sendlist li.fail em { color: #c0392b; font-weight: 600; }
 
 /* 완료 */
 .ordno { margin-top: 16px; font-size: 15px; }
@@ -285,3 +276,26 @@ a.btn { text-decoration: none; }
 .form input[type=radio], .form input[type=checkbox] { width: 18px; height: 18px; flex: none; }
 
 .screen { min-height: calc(100vh - var(--header-h)); padding-bottom: 64px; }
+
+/* 상품 선택과 여러 벌 */
+.plan { display: grid; gap: 10px; margin-top: 24px; }
+.pl { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--b200); border-radius: 16px; padding: 18px; }
+.pl > div:first-child { display: grid; gap: 4px; }
+.pl span { font-size: 13px; color: var(--b400); }
+.pl em { font-style: normal; font-weight: 600; font-size: 14px; }
+.qty { display: flex; align-items: center; gap: 6px; flex: none; }
+.qty button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: var(--b200); font: inherit; font-size: 20px; cursor: pointer; }
+.qty output { min-width: 32px; text-align: center; font-size: 20px; font-weight: 600; }
+.plan-sum { display: flex; justify-content: space-between; align-items: baseline; margin-top: 20px; }
+.plan-sum b { font-size: 30px; }
+.gbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; font-size: 14px; }
+.gbar b { margin-right: 6px; }
+.gbar button, .sum li button { font: inherit; font-size: 12px; border: 1px solid var(--b300); background: #fff; border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+#s2 .gbar { justify-content: flex-start; margin-top: 16px; }
+
+/* 보내기 진행 막대 */
+.sendbox .track { height: 14px; border-radius: 99px; overflow: hidden; background: var(--b200); }
+.sendbox .bar-in { height: 100%; border-radius: 99px; background: var(--glass); box-shadow: var(--glass-edge); position: relative; overflow: hidden; transition: width .8s ease; }
+.sendbox .bar-in.run::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); animation: shine 1.4s linear infinite; }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .sendbox .bar-in.run::after { animation: none; display: none; } }

@@ -16,7 +16,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
 DATA = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.join(ROOT, "backend", ".mock_data")
-PRICES = {"image": 129900, "full": 399900}
+PRICES = {"image": 129900, "content": 249900, "full": 399900}
 ORDERS = {}
 FAILED = {}
 FAIL_ONCE = None
@@ -63,7 +63,7 @@ def create(o):
     os.makedirs(folder)
     slots = o.get("slots") or []
     append("주문", [datetime.now().isoformat(" ", "seconds"), oid, "업로드 중", "테스트" if test else "실제", o["brand"], o.get("name", ""), o["email"], o.get("phone", ""), o.get("instagram", ""),
-                   o["category"]["name"], o["category"].get("code", ""), "풀 패키지" if o["package"] == "full" else "이미지 팩", PRICES[o["package"]], "대기", n,
+                   o["category"]["name"], o["category"].get("code", ""), {"image": "이미지 팩", "content": "콘텐츠 팩", "full": "풀 패키지"}[o["package"]], PRICES[o["package"]], "대기", n,
                    ", ".join(s["name"] for s in slots if s.get("emphasis")), ", ".join(s["name"] for s in slots if s.get("added")), o.get("memo", ""), "동의", folder, ""])
     tok = str(uuid.uuid4())
     ORDERS[oid] = {"token": tok, "folder": folder, "expected": n, "order": o, "labels": {}}
