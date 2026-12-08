@@ -8,7 +8,7 @@
  *  - 랜딩 페이지 문의 → '문의' 탭
  *
  * 처음 한 번: 이 파일을 시트의 Apps Script에 붙여 넣고 setup() 실행 → 웹 앱으로 배포.
- * 자세한 순서는 docs/백엔드_설정.md
+ * 자세한 순서는 비공개 저장소의 설정 문서 참고
  *
  * 요청은 모두 POST, 본문은 JSON 문자열 (Content-Type 을 붙이지 않아 브라우저 사전 확인 없이 보냄)
  *   {action:"create", order:{...}}             → {ok, orderId, token, folderUrl}
