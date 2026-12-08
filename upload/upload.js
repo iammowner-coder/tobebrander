@@ -409,6 +409,8 @@ $("#another").onclick = () => { const f = $("#orderForm"), keep = { b: f.brand.v
 // ---------- 시작 ----------
 renderCats(); go(1);
 const q = new URLSearchParams(location.search);
+// 메인에서 고른 패키지를 미리 선택
+if (["image", "full"].includes(q.get("pkg"))) $("#orderForm").querySelector(`[name="pkg"][value="${q.get("pkg")}"]`).checked = true;
 if (q.get("cat") && C.categories[q.get("cat")]) openCat(q.get("cat"));
 if (TEST) { $("#testFill").hidden = false; }
 $("#testFill").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "채우는 중…"; await testFill(); b.textContent = "테스트 사진으로 채우기"; b.disabled = false; };

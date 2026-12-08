@@ -7,7 +7,6 @@ const CONFIG = {
   newTotal: 399900,
   // 기존 촬영 7단계별 비용 (원). 합이 oldTotal과 같아야 한다. ※ 임시값 — 확정 필요
   stepCosts: [300000, 600000, 400000, 700000, 300000, 300000, 400000],
-  // 문의 폼은 업로드 페이지와 같은 접수 서버(upload/api.js 의 TB_API.url)로 보낸다.
 };
 // ==============================================
 
@@ -134,7 +133,7 @@ if (reduce) {
 
 // ----- 하단 고정 바: 첫 화면을 지나면 보이고, 신청 영역에서는 숨긴다 -----
 const bar = document.getElementById("slot-bar");
-const contact = document.getElementById("contact");
+const contact = document.getElementById("contact"); // 맨 아래 신청 영역
 const hero = document.querySelector(".hero");
 let heroOut = false, contactIn = false;
 const sync = () => bar.classList.toggle("show", heroOut && !contactIn);
@@ -182,44 +181,6 @@ pick.querySelectorAll(".line").forEach((l) => {
 });
 renderPick();
 
-// 신청 폼: 계산기에서 고른 값을 넘긴다
-const pkgSelect = document.querySelector('select[name="package"]');
-const countInput = document.querySelector('input[name="count"]');
-const msgInput = document.querySelector('textarea[name="message"]');
-document.getElementById("pick-go").addEventListener("click", () => {
-  const { image, full } = counts;
-  pkgSelect.value = image && full ? "mixed" : image ? "image" : "full";
-  countInput.value = Math.max(1, image + full);
-  if (image && full && !msgInput.value) msgInput.value = `이미지 팩 ${image}장, 풀 패키지 ${full}장`;
-});
-// 룩북 사전 문의 버튼
-document.querySelectorAll("[data-pkg]").forEach((a) => a.addEventListener("click", () => { pkgSelect.value = a.dataset.pkg; }));
-
-// ----- 신청 폼 -----
-const form = document.getElementById("contact-form");
-const msg = document.getElementById("form-msg");
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const data = new FormData(form);
-  if (!data.get("brand") || !data.get("email") || !form.email.checkValidity()) {
-    msg.textContent = "브랜드명과 이메일을 확인해 주세요.";
-    return;
-  }
-  if (!data.get("consent")) {
-    msg.textContent = "개인정보 수집·이용에 동의해 주세요.";
-    return;
-  }
-  if (!window.TB_API || !TB_API.url) {
-    msg.textContent = "신청 접수 연결을 준비 중입니다. 잠시 후 다시 시도해 주세요.";
-    return;
-  }
-  msg.textContent = "보내는 중…";
-  try {
-    await TB_API.post({ action: "inquiry", inquiry: Object.fromEntries(data) });
-    form.reset();
-    msg.textContent = "문의가 접수되었습니다. 곧 연락드리겠습니다.";
-  } catch {
-    msg.textContent = "전송에 실패했습니다. 잠시 후 다시 시도해 주세요.";
-  }
-});
+// 신청 페이지로 고른 패키지를 넘긴다 (신청은 옷 1장씩)
+const pickGo = document.getElementById("pick-go");
+pickGo.addEventListener("click", () => { pickGo.href = `upload/?pkg=${counts.full ? "full" : "image"}`; });

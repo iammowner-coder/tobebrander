@@ -327,7 +327,6 @@ details p { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--b4
 .apply-go { margin-top: 28px; display: grid; justify-items: center; gap: 4px; }
 .apply-go .btn { min-width: 240px; }
 .body.sm { font-size: 14px; margin-top: 8px; }
-.inq-head { margin-top: 40px; }
 
 /* 문의 폼 동의 */
 .form .consent label.chk { flex-direction: row; align-items: center; gap: 8px; }
@@ -335,3 +334,6 @@ details p { margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--b4
 .consent details { border: 0; padding: 0; margin-top: 6px; }
 .consent summary { font-size: 13px; font-weight: 500; padding: 0; color: var(--b400); }
 .consent details p { font-size: 13px; margin-top: 6px; }
+
+.only-sm { display: none; }
+@media (max-width: 991px) { .only-sm { display: inline-flex; } }
