@@ -206,6 +206,10 @@ form.addEventListener("submit", async (e) => {
     msg.textContent = "브랜드명과 이메일을 확인해 주세요.";
     return;
   }
+  if (!data.get("consent")) {
+    msg.textContent = "개인정보 수집·이용에 동의해 주세요.";
+    return;
+  }
   if (!window.TB_API || !TB_API.url) {
     msg.textContent = "신청 접수 연결을 준비 중입니다. 잠시 후 다시 시도해 주세요.";
     return;

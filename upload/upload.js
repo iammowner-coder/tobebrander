@@ -398,6 +398,7 @@ function renderDone() {
   $("#doneId").textContent = JOB.orderId;
   $("#doneMail").textContent = JOB.meta.email;
   $("#doneTest").hidden = !TEST;
+  $("#handoff").hidden = !TEST; // 원본 데이터는 테스트 때만
   if (TEST && JOB.folderUrl) { $("#doneFolder").href = JOB.folderUrl; }
   $("#orderJson").textContent = JSON.stringify({ orderId: JOB.orderId, ...JOB.meta, files: JOB.items.map((x) => x.name) }, null, 2);
   go(5);

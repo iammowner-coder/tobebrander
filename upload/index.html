@@ -7,11 +7,13 @@
   <meta name="robots" content="noindex" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="upload.css?v=20261202b" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../base.css?v=20261208a" />
+  <link rel="stylesheet" href="upload.css?v=20261208a" />
 </head>
 <body>
-  <header class="top">
-    <div class="top-in">
+  <header class="nav">
+    <div class="wrap nav-in">
       <a class="logo" href="../index.html">tobebrander</a>
       <ol class="steps" id="steps">
         <li data-step="1">카테고리</li>
@@ -148,17 +150,33 @@
         <button class="btn" id="another">다른 옷도 신청하기</button>
         <a class="btn btn-gray" href="../index.html">처음 화면으로</a>
       </div>
-      <details class="handoff">
+      <details class="handoff" id="handoff" hidden>
         <summary>보낸 내용 보기</summary>
         <pre id="orderJson"></pre>
       </details>
     </div>
   </main>
 
+  <footer class="footer">
+    <div class="wrap footer-in">
+      <div>
+        <a class="logo" href="../index.html">tobebrander</a>
+        <p>의류 브랜드를 위한 AI 콘텐츠</p>
+      </div>
+      <nav class="footer-links" aria-label="하단 메뉴">
+        <a href="../index.html#versus">비용 비교</a>
+        <a href="../index.html#pricing">가격</a>
+        <a href="../index.html#team">만드는 사람</a>
+        <a href="../index.html#faq">FAQ</a>
+      </nav>
+      <p class="copy">© 2026 tobebrander. All Rights Reserved</p>
+    </div>
+  </footer>
+
   <input type="file" id="file" accept="image/*" hidden />
-  <script src="api.js?v=20261202b"></script>
-  <script src="config.js?v=20261202b"></script>
-  <script src="drawings.js?v=20261202b"></script>
-  <script src="upload.js?v=20261202b"></script>
+  <script src="api.js?v=20261208a"></script>
+  <script src="config.js?v=20261208a"></script>
+  <script src="drawings.js?v=20261208a"></script>
+  <script src="upload.js?v=20261208a"></script>
 </body>
 </html>
