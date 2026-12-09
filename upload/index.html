@@ -8,15 +8,15 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" />
   <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="../base.css?v=20261210d" />
-  <link rel="stylesheet" href="upload.css?v=20261210d" />
+  <link rel="stylesheet" href="../base.css?v=20261210g" />
+  <link rel="stylesheet" href="upload.css?v=20261210g" />
 </head>
 <body>
   <header class="nav">
     <div class="wrap nav-in">
       <a class="logo" href="../index.html">tobebrander</a>
       <ol class="steps" id="steps">
-        <li data-step="0">옷 목록</li>
+        <li data-step="0">신청 의류</li>
         <li data-step="1">옷 종류</li>
         <li data-step="2">사진 올리기</li>
         <li data-step="3">신청 정보</li>
@@ -27,20 +27,21 @@
 
   <div class="testbar" id="testbar">테스트 모드 · 시트와 드라이브 폴더에 <b>테스트</b>로 표시돼요</div>
 
-  <!-- 0. 임시저장 옷 목록 -->
+  <!-- 0. 신청 의류 -->
   <main id="s0" class="screen">
     <div class="narrow">
-      <h1>임시저장 옷 목록</h1>
+      <h1>신청 의류</h1>
       <p class="lead">옷 사진을 한 번 올리고, 옷마다 누끼·컨셉샷·숏폼을 골라 주세요.</p>
       <div class="draft-tools">
-        <p id="draftNotice" role="status">임시저장 목록을 불러오고 있어요.</p>
+        <p id="draftNotice" role="status">저장해 둔 의류를 불러오고 있어요.</p>
         <button type="button" class="draft-link" id="clearDrafts" hidden>모두 지우기</button>
       </div>
       <div class="draft-list" id="draftList"></div>
-      <button type="button" class="btn btn-gray" id="addGarment" disabled>+ 옷 추가</button>
+      <button type="button" class="btn btn-gray" id="addGarment" disabled>+ 의류 추가</button>
       <div class="plan-sum" aria-live="polite"><span id="planCount">합계</span><b id="planTotal">0원</b></div>
       <p class="discount-note">옷 5벌째부터 5%, 10벌째부터 10% 할인돼요.</p>
       <p class="note">추가 컷(이미지 팩·풀 패키지)이나 함께 입힐 옷은 마지막 <b>요청 사항</b>에 적어 주시면 안내해 드려요.</p>
+      <p class="note">이미 신청하셨나요? <a href="../status/"><u>내 신청 보기</u></a></p>
       <p id="listMsg" class="msg" role="status"></p>
       <div class="btns"><button class="btn" id="toInfo" disabled>다음: 신청 정보</button></div>
     </div>
@@ -49,7 +50,7 @@
   <!-- 1. 카테고리 -->
   <main id="s1" class="screen" hidden>
     <div class="narrow">
-      <p class="gbar"><b data-garment></b><button type="button" data-nav="list">옷 목록으로</button></p>
+      <p class="gbar"><b data-garment></b><button type="button" data-nav="list">신청 의류로</button></p>
       <h1>어떤 옷인가요?</h1>
       <p class="lead">고른 옷에 맞춰 올릴 사진 칸이 달라져요.</p>
       <div class="tabs" id="bigTabs"></div>
@@ -60,7 +61,7 @@
   <!-- 2. 사진 올리기 -->
   <main id="s2" class="screen" hidden>
     <div class="wrap">
-      <p class="gbar"><b data-garment></b><button type="button" data-nav="list">옷 목록으로</button><button type="button" data-nav="cat">종류 다시 고르기</button></p>
+      <p class="gbar"><b data-garment></b><button type="button" data-nav="list">신청 의류로</button><button type="button" data-nav="cat">종류 다시 고르기</button></p>
       <div class="head2">
         <div>
           <p class="crumb" id="crumb"></p>
@@ -101,7 +102,7 @@
 
       <div class="bar">
         <span id="barMsg"></span>
-        <button class="btn" id="saveGarment">옷 목록에 저장</button>
+        <button class="btn" id="saveGarment">신청 의류에 저장</button>
       </div>
     </div>
   </main>
@@ -133,7 +134,7 @@
           <label class="chk"><input type="checkbox" name="exampleConsent" /> <span>결과물을 tobebrander 작업 예시로 사용하는 데 동의해요 <i>선택</i></span></label>
         </div>
         <div class="btns">
-          <button type="button" class="btn btn-gray" id="back2">옷 목록으로</button>
+          <button type="button" class="btn btn-gray" id="back2">신청 의류로</button>
           <button type="submit" class="btn">신청하고 사진 보내기</button>
         </div>
         <p class="msg" id="formMsg" role="alert"></p>
@@ -166,24 +167,21 @@
       <p class="test-note" id="doneTest" hidden>테스트 신청이에요. <a id="doneFolder" target="_blank" rel="noopener">드라이브 폴더 열기</a></p>
       <div class="btns center-btns">
         <button class="btn" id="another">다른 옷도 신청하기</button>
+        <a class="btn btn-gray" href="../status/">내 신청 보기</a>
         <a class="btn btn-gray" href="../index.html">처음 화면으로</a>
       </div>
-      <details class="handoff" id="handoff" hidden>
-        <summary>보낸 내용 보기</summary>
-        <pre id="orderJson"></pre>
-      </details>
     </div>
   </main>
 
   <footer id="site-footer" class="footer"></footer>
 
   <input type="file" id="file" accept="image/*" hidden />
-  <script src="../site.js?v=20261210d" data-root="../"></script>
-  <script src="api.js?v=20261210d"></script>
-  <script src="config.js?v=20261210d"></script>
-  <script src="drawings.js?v=20261210d"></script>
-  <script src="../pricing.js?v=20261210d"></script>
-  <script src="drafts.js?v=20261210d"></script>
-  <script src="upload.js?v=20261210d"></script>
+  <script src="../site.js?v=20261210g" data-root="../"></script>
+  <script src="api.js?v=20261210g"></script>
+  <script src="config.js?v=20261210g"></script>
+  <script src="drawings.js?v=20261210g"></script>
+  <script src="../pricing.js?v=20261210g"></script>
+  <script src="drafts.js?v=20261210g"></script>
+  <script src="upload.js?v=20261210g"></script>
 </body>
 </html>

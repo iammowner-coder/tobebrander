@@ -22,6 +22,7 @@ PRICES = {"nukki": 79000, "concept": 99000, "image": 129000, "content": 299000,
 PRODUCT_NAMES = {"nukki": "누끼 단품", "concept": "컨셉샷 단품", "image": "이미지 팩", "content": "콘텐츠 팩",
                  "nukki_content": "누끼 + 숏폼", "full": "풀 패키지"}
 ORDERS = {}
+KEYS = {}
 FAILED = {}
 FAIL_ONCE = None
 
@@ -60,6 +61,11 @@ def create(o):
     must(o.get("package") in PRICES, "패키지")
     n = int(o.get("photoCount") or 0)
     must(0 < n <= 40, "사진 수(1~40장)")
+    prev = KEYS.get(o.get("requestKey"))
+    if prev:
+        if prev in ORDERS:
+            return {"ok": True, "orderId": prev, "token": ORDERS[prev]["token"]}
+        return {"ok": True, "orderId": prev, "done": True}
     oid = "TB-" + datetime.now().strftime("%y%m%d") + "-" + "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(4))
     test = o.get("test") is True
     name = "_".join(x for x in ["[TEST]" if test else "", oid, clean(o["brand"], 30), clean(o["category"]["name"], 20)] if x)
@@ -67,9 +73,11 @@ def create(o):
     os.makedirs(folder)
     slots = o.get("slots") or []
     append("주문", [datetime.now().isoformat(" ", "seconds"), oid, "업로드 중", "테스트" if test else "실제", o["brand"], o.get("name", ""), o["email"], o.get("phone", ""), o.get("instagram", ""),
-                   o["category"]["name"], o["category"].get("code", ""), PRODUCT_NAMES[o["package"]], PRICES[o["package"]], "대기", n,
+                   o["category"]["name"], o["category"].get("code", ""), PRODUCT_NAMES[o["package"]], o.get("amount") or PRICES[o["package"]], "대기", n,
                    ", ".join(s["name"] for s in slots if s.get("emphasis")), ", ".join(s["name"] for s in slots if s.get("added")), o.get("memo", ""), "동의", folder, ""])
     tok = str(uuid.uuid4())
+    if o.get("requestKey"):
+        KEYS[o["requestKey"]] = oid
     ORDERS[oid] = {"token": tok, "folder": folder, "expected": n, "order": o, "labels": {}}
     return {"ok": True, "orderId": oid, "token": tok, "folderUrl": "file://" + folder}
 
@@ -119,6 +127,8 @@ def photo(r):
 
 
 def finish(r):
+    if r.get("orderId") not in ORDERS and r.get("orderId") in KEYS.values():
+        return {"ok": True, "orderId": r["orderId"], "duplicate": True}
     st = state(r.get("orderId"), r.get("token"))
     files = sorted(({"file": k, "label": v} for k, v in st["labels"].items()), key=lambda x: x["label"]["seq"])
     must(len(files) >= st["expected"], f"사진이 아직 다 올라오지 않았어요 ({len(files)}/{st['expected']})")
@@ -133,6 +143,20 @@ def finish(r):
         csv.writer(f).writerows(rows)
     del ORDERS[r["orderId"]]
     return {"ok": True, "orderId": r["orderId"], "photos": len(files)}
+
+
+def lookup(q):
+    text = str(q or "").strip().lower()
+    by_id = bool(re.match(r"^tb-\d{6}-[a-z0-9]{4}$", text))
+    must(by_id or re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", text), "신청 번호나 이메일 형식")
+    p = os.path.join(DATA, "주문.csv")
+    rows = list(csv.reader(open(p, encoding="utf-8-sig")))[1:] if os.path.exists(p) else []
+    out = []
+    for r in reversed(rows):
+        if r[2] != "업로드 중" and r[1 if by_id else 6].strip().lower() == text:
+            real = re.search(r"★실제 상품: (.+?) [\d,]+원", r[17])
+            out.append({"orderId": r[1], "date": r[0][:10], "category": r[9], "product": real.group(1) if real else r[11], "status": r[2]})
+    return {"ok": True, "orders": out[:50]}
 
 
 def inquiry(q):
@@ -156,7 +180,7 @@ class H(SimpleHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         try:
             req = json.loads(body or b"{}")
-            fn = {"create": lambda: create(req.get("order") or {}), "photo": lambda: photo(req), "finish": lambda: finish(req), "inquiry": lambda: inquiry(req.get("inquiry") or {})}.get(req.get("action"))
+            fn = {"create": lambda: create(req.get("order") or {}), "photo": lambda: photo(req), "finish": lambda: finish(req), "lookup": lambda: lookup(req.get("q")), "inquiry": lambda: inquiry(req.get("inquiry") or {})}.get(req.get("action"))
             out = fn() if fn else {"ok": False, "error": "알 수 없는 요청"}
         except Exception as e:  # Apps Script 처럼 200 + ok:false
             out = {"ok": False, "error": str(e)}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>내 신청 보기 · tobebrander</title>
+  <meta name="description" content="신청 번호나 이메일로 신청한 의류의 진행 상태를 확인합니다." />
+  <meta name="robots" content="noindex" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../base.css?v=20261210g" />
+  <link rel="stylesheet" href="../styles.css?v=20261210g" />
+</head>
+<body data-page="status">
+  <header id="site-header" class="nav"></header>
+
+  <main class="section cta">
+    <div class="wrap center">
+      <h1>내 신청 보기</h1>
+      <p class="body">신청 번호나 신청할 때 쓴 이메일을 입력해 주세요.</p>
+    </div>
+    <div class="wrap narrow">
+      <form class="form" id="lookup-form" novalidate>
+        <label>신청 번호 또는 이메일<input name="q" required autocomplete="email" autocapitalize="off" /></label>
+        <button class="btn btn-full" type="submit">확인하기</button>
+        <p class="form-msg" id="lookup-msg" role="status"></p>
+      </form>
+      <ul id="lookup-list" style="list-style:none;padding:0"></ul>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="footer"></footer>
+
+  <script src="../site.js?v=20261210g" data-root="../"></script>
+  <script src="../upload/api.js?v=20261210g"></script>
+  <script src="status.js?v=20261210g"></script>
+</body>
+</html>

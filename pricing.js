@@ -21,6 +21,15 @@ function productFor(options) {
     Boolean(PRODUCTS[key][field]) === options.includes(field))) || "";
 }
 
+// 옷별 할인 적용 금액(시트 금액 칸용). 합이 estimateOrder 의 total 과 같다
+function garmentAmounts(keys) {
+  const order = keys.map((k, i) => [PRODUCTS[k].price, i]).sort((a, b) => b[0] - a[0]);
+  const out = [];
+  order.forEach(([price, i], rank) => { out[i] = price * (rank >= 9 ? 90 : rank >= 4 ? 95 : 100) / 100; });
+  if (keys.length) out[order[order.length - 1][1]] -= out.reduce((a, p) => a + p, 0) % 1000;
+  return out;
+}
+
 // 수량 할인: 비싼 옷부터 세어 5벌째부터 5%, 10벌째부터 10%를 그 옷에만 적용한다(옷을 더 담아 총액이 줄지 않게)
 function estimateOrder(entries) {
   const prices = [];

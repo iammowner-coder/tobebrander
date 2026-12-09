@@ -43,7 +43,7 @@
     footer.innerHTML = `<div class="wrap footer-in">
       <div><a class="logo" href="${root || "./"}">tobebrander</a><p>의류 브랜드를 위한 서비스</p>
         <p><a href="mailto:tobebrander@gmail.com">tobebrander@gmail.com</a></p></div>
-      <nav class="footer-links" aria-label="하단 메뉴">${links}<a href="${root}privacy/"${page === "privacy" ? ' aria-current="page"' : ""}>개인정보처리방침</a></nav>
+      <nav class="footer-links" aria-label="하단 메뉴">${links}<a href="${root}status/">내 신청 보기</a><a href="${root}privacy/"${page === "privacy" ? ' aria-current="page"' : ""}>개인정보처리방침</a></nav>
       <p class="copy">© 2026 tobebrander. All Rights Reserved</p>
     </div>`;
   }

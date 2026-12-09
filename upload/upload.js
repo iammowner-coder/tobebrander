@@ -1,4 +1,4 @@
-// 옷 목록 → 종류·사진 저장 → 옷별 상품 선택 → 신청 정보 → 전송 → 완료
+// 신청 의류 → 종류·사진 저장 → 옷별 상품 선택 → 신청 정보 → 전송 → 완료
 const C = window.UPLOAD_CONFIG, D = window.DRAWINGS, API = window.TB_API;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -47,7 +47,7 @@ function go(n) {
   ["s0", "s1", "s2", "s3", "s4", "s5"].forEach((id, i) => ($("#" + id).hidden = i !== n));
   document.querySelectorAll("[data-garment]").forEach((el) => {
     const index = LIST.findIndex((g) => g.id === editing?.id);
-    el.textContent = index < 0 ? "옷 추가" : `옷 ${index + 1}`;
+    el.textContent = index < 0 ? "의류 추가" : garmentName(index);
   });
   document.querySelectorAll("#steps li").forEach((li) => {
     const k = +li.dataset.step, cur = Math.min(n, 4); li.className = k === cur ? "on" : k < cur ? "done" : "";
@@ -293,6 +293,7 @@ $("#file").onchange = (e) => {
   const okType = /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name);
   if (!okType) { alert("사진 파일(jpg·png·heic·webp)만 올릴 수 있어요."); pending = null; return; }
   if (f.size > MAX_FILE) { alert("사진 1장은 50MB까지 올릴 수 있어요."); pending = null; return; }
+  if (f.size > 20 * 1024 * 1024 && !/\.(jpe?g|png|webp)$/i.test(f.name) && !/^image\/(jpeg|png|webp)$/.test(f.type)) { alert("20MB가 넘는 HEIC 사진은 올릴 수 없어요. JPG로 바꾸거나 더 낮은 화질로 찍어 주세요."); pending = null; return; }
   if (countPhotos(S) >= 40) { alert("옷 한 벌에 사진은 40장까지 올릴 수 있어요."); pending = null; return; }
   S[pending].photos.push(URL.createObjectURL(f)); S[pending].files.push(f);
   active = slotById(pending).region ? pending : active; pending = null; render();
@@ -322,7 +323,9 @@ document.addEventListener("input", (e) => { const t = e.target; if (t.dataset.ac
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (screen === 2) render(); }, 80); });
 addEventListener("scroll", () => { if (screen === 2) drawLeaders(); }, { passive: true });
 
-// ---------- 0. 임시저장 옷 목록 ----------
+// ---------- 0. 신청 의류 (신청 전, 이 기기에만 저장) ----------
+// 의류 A … Z, 그다음은 AA, AB …
+const garmentName = (i) => "의류 " + (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : "") + String.fromCharCode(65 + (i % 26));
 function newGarment(pkg = "") {
   lastDraftTime = Math.max(Date.now(), lastDraftTime + 1);
   const entropy = crypto.getRandomValues(new Uint32Array(2)).join("-");
@@ -385,7 +388,7 @@ function garmentCard(g, i, discount) {
   const photos = slots ? ["full_front", "full_back", "full_side", ...Object.keys(slots).filter((id) => !id.startsWith("full_"))]
     .flatMap((id) => (slots[id]?.photos || []).map((url, j) => ({ url, name: slots[id].files[j].name }))) : [];
   const thumbnails = photos.map(({ url, name }) => `<img loading="lazy" src="${url}" alt="${esc(name || "옷 사진")}" title="${esc(name)}">`);
-  const title = `옷 ${i + 1}${g.state ? " · " + esc(C.categories[g.state.catCode].name) : ""}`;
+  const title = `${garmentName(i)}${g.state ? " · " + esc(C.categories[g.state.catCode].name) : ""}`;
   return `<article class="draft-card" data-id="${g.id}">
     <div class="draft-head"><h2>${title}</h2><div>
       <button class="draft-link" data-list="edit" type="button">${g.state ? "사진 수정" : "종류 선택 · 사진 올리기"}</button>
@@ -393,7 +396,7 @@ function garmentCard(g, i, discount) {
     </div></div>
     ${photos.length ? `<p class="draft-photo-count">사진 ${photos.length}장${photosReady(g) ? "" : " · 확인할 칸이 있어요"}</p><div class="draft-photos">${thumbnails.slice(0, 4).join("")}</div>` : '<p class="draft-photo-count">올린 사진이 없어요.</p>'}
     ${photos.length > 4 ? `<details class="draft-more"><summary>사진 ${photos.length - 4}장 더 보기</summary><div class="draft-photos">${thumbnails.slice(4).join("")}</div></details>` : ""}
-    <div class="draft-options" role="group" aria-label="옷 ${i + 1} 상품 선택">
+    <div class="draft-options" role="group" aria-label="${garmentName(i)} 상품 선택">
       ${PRODUCT_OPTIONS.map(({ label, field }) => `<label><input type="checkbox" data-option="${field}" ${product?.[field] ? "checked" : ""}> ${label}</label>`).join("")}
     </div>
     <div class="draft-price" aria-live="polite">${product ? `<div><b>${product.name}</b><span>${contents(product)}</span></div><strong>${won(product.price)}</strong>` : "<span>필요한 상품을 골라 주세요.</span>"}</div>
@@ -486,7 +489,7 @@ $("#toInfo").onclick = () => {
   const i = LIST.findIndex((g) => !g.pkg || !photosReady(g));
   if (i >= 0) {
     const g = LIST[i];
-    $("#listMsg").textContent = `옷 ${i + 1}${g.pkg ? "의 필요한 사진과 부위 정보를 채워 주세요." : "에 필요한 상품을 골라 주세요."}`;
+    $("#listMsg").textContent = `${garmentName(i)}${g.pkg ? "의 필요한 사진과 부위 정보를 채워 주세요." : "에 필요한 상품을 골라 주세요."}`;
     const card = $(`[data-id="${g.id}"]`);
     $(g.pkg ? '[data-list="edit"]' : "[data-option]", card).focus();
     return;
@@ -496,7 +499,7 @@ $("#toInfo").onclick = () => {
 $("#back2").onclick = showList;
 function renderSum() {
   const { count, discount, total } = listEstimate();
-  const rows = LIST.map((g, i) => `<li>옷 ${i + 1} · <b>${PRODUCTS[g.pkg].name}</b> · ${esc(C.categories[g.state.catCode].name)} · 사진 ${countPhotos(g.state.S)}장 · ${won(PRODUCTS[g.pkg].price)}</li>`).join("");
+  const rows = LIST.map((g, i) => `<li>${garmentName(i)} · <b>${PRODUCTS[g.pkg].name}</b> · ${esc(C.categories[g.state.catCode].name)} · 사진 ${countPhotos(g.state.S)}장 · ${won(PRODUCTS[g.pkg].price)}</li>`).join("");
   $("#orderSum").innerHTML = `<b>옷 ${count}벌</b><ul>${rows}<li>합계 <b>${won(total)}</b>${discount ? ` (수량 할인 ${won(discount)})` : ""} · 계좌이체 선결제 (사진 확인 후 결제 금액과 입금 계좌를 이메일로 안내해요)</li></ul>`;
 }
 $("#orderForm").onsubmit = (e) => {
@@ -542,12 +545,17 @@ const guard = (e) => { e.preventDefault(); e.returnValue = ""; };
 async function send() {
   const f = $("#orderForm"), bundle = Date.now().toString(36).slice(-4).toUpperCase();
   const { count, discount, total } = listEstimate();
+  const amounts = garmentAmounts(LIST.map((g) => g.pkg));
   const orders = LIST.map((g, i) => {
     use(g.state.catCode); ({ S, ADDS } = g.state);
     const meta = orderMeta(f, g.pkg);
     if (count > 1) meta.memo = `[묶음 ${bundle} · ${i + 1}/${count}]${discount ? ` [옷 ${count}벌 · 수량 할인 ${won(discount)} · 묶음 합계 ${won(total)}]` : ""} ${meta.memo}`.trim();
     meta.memo = actualProductMemo(meta); // 옛 서버의 가격표와 달라 실제 상품·금액을 늘 메모에 남긴다
-    return { draftId: g.id, meta, items: buildItems(), orderId: null, token: null, finished: false };
+    meta.amount = amounts[i];
+    const items = buildItems();
+    // 같은 의류를 다시 보내도 접수가 두 번 생기지 않게 하는 열쇠 (사진을 바꾸면 새 접수)
+    meta.requestKey = `${g.id}|${g.pkg}|${items.length}|${items.reduce((a, x) => a + (x.file?.size || 0), 0)}|${meta.email}`.slice(0, 200);
+    return { draftId: g.id, meta, items, orderId: null, token: null, finished: false };
   });
   resetEditor();
   JOB = { orders, total, items: orders.flatMap((o) => o.items) };
@@ -562,18 +570,19 @@ async function sendAll() {
         renderSend(stage(o, "이미지 분류 중…"));
         const r = await createOrder(o.meta);
         o.orderId = r.orderId; o.token = r.token; o.folderUrl = r.folderUrl;
+        if (r.done) { o.done = true; o.items.forEach((x) => { x.status = "done"; }); } // 이미 접수된 의류
       }
     } catch (err) {
       const none = !JOB.orders.some((x) => x.orderId);
       renderSend("", `신청을 보내지 못했어요. ${err.message}`, none, !none); return;
     }
-    await sendPhotos(o);
+    if (!o.done) await sendPhotos(o);
     const failed = o.items.filter((x) => x.status === "fail").length;
     if (failed) { renderSend("", `${failed}장을 보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.`, false, true); return; }
     try {
       renderSend(stage(o, "접수 확인 중…"));
       const last = o === JOB.orders[JOB.orders.length - 1]; // 접수 메일은 묶음당 한 통
-      await API.post({ action: "finish", orderId: o.orderId, token: o.token, ...(last ? { receipt: { ids: JOB.orders.map((x) => x.orderId), total: JOB.total } } : {}) });
+      if (!o.done) await API.post({ action: "finish", orderId: o.orderId, token: o.token, ...(last ? { receipt: { ids: JOB.orders.map((x) => x.orderId), total: JOB.total } } : {}) });
       o.finished = true;
       const g = LIST.find((row) => row.id === o.draftId);
       LIST = LIST.filter((row) => row.id !== o.draftId);
@@ -630,7 +639,7 @@ async function prepare(it) {
   const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
   return { data, mime, resized };
 }
-const stage = (o, text) => (JOB.orders.length > 1 ? `옷 ${JOB.orders.indexOf(o) + 1}/${JOB.orders.length} · ${text}` : text);
+const stage = (o, text) => (JOB.orders.length > 1 ? `의류 ${JOB.orders.indexOf(o) + 1}/${JOB.orders.length} · ${text}` : text);
 function renderSend(msg, err = "", restart = false, retry = false) {
   const n = JOB.items.length, d = JOB.items.filter((x) => x.status === "done").length;
   $("#sendMsg").textContent = err || msg;
@@ -651,9 +660,7 @@ function renderDone() {
   $("#doneId").textContent = JOB.orders.map((o) => o.orderId).join(", ");
   $("#doneMail").textContent = first.meta.email;
   $("#doneTest").hidden = !TEST;
-  $("#handoff").hidden = !TEST; // 원본 데이터는 테스트 때만
   if (TEST && first.folderUrl) { $("#doneFolder").href = first.folderUrl; }
-  $("#orderJson").textContent = JSON.stringify(JOB.orders.map((o) => ({ orderId: o.orderId, ...o.meta, files: o.items.map((x) => x.name) })), null, 2);
   go(5);
 }
 $("#another").onclick = () => { const f = $("#orderForm"), keep = { b: f.brand.value, w: f.who.value, e: f.email.value, p: f.phone.value, i: f.instagram.value };

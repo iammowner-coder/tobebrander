@@ -18,12 +18,14 @@
  */
 
 const CFG = {
-  VERSION: "2026-12-10",
+  VERSION: "2026-12-10b",
   ROOT_FOLDER: "tobebrander 고객데이터",
   REAL_FOLDER: "주문",
   TEST_FOLDER: "테스트",
   MAX_PHOTO_BYTES: 20 * 1024 * 1024, // 사진 1장 최대 20MB
   MAX_PHOTOS: 40, // 주문 1건 최대 사진 수
+  STATUSES: ["접수 완료", "입금 안내", "제작 중", "전달 완료", "취소"], // 시트 '상태' 칸 선택지
+  MAX_LOOKUPS_PER_HOUR: 300, // 1시간 조회 수 (마구 대입 막기)
   MAX_CREATES_PER_HOUR: 60, // 1시간에 받을 수 있는 신청 수 (스팸 막기)
   TOKEN_HOURS: 6, // 업로드 열쇠 유효 시간
   SEND_RECEIPT: false, // 고객 접수 메일은 보류(2026-12-09). true 로 바꾸면 켜진다
@@ -74,6 +76,7 @@ function doPost(e) {
       case "create": return json_(create_(req.order || {}));
       case "photo": return json_(photo_(req));
       case "finish": return json_(finish_(req));
+      case "lookup": return json_(lookup_(req.q));
       case "inquiry": return json_(inquiry_(req.inquiry || {}));
       default: return json_({ ok: false, error: "알 수 없는 요청" });
     }
@@ -97,6 +100,9 @@ function create_(o) {
   lock.waitLock(20000);
   try {
     rateLimit_();
+    cleanExpired_();
+    const again = previous_(o.requestKey);
+    if (again) return again;
     const test = o.test === true;
     const now = new Date();
     const orderId = "TB-" + Utilities.formatDate(now, "Asia/Seoul", "yyMMdd") + "-" + rand_(4);
@@ -110,13 +116,17 @@ function create_(o) {
     const added = (o.slots || []).filter(function (s) { return s.added; }).map(function (s) { return s.name; }).join(", ");
     sheet_("주문").appendRow(safe_([
       now, orderId, "업로드 중", test ? "테스트" : "실제", o.brand, o.name || "", o.email, o.phone || "", o.instagram || "",
-      o.category.name, o.category.code || "", PRODUCT_NAMES[o.package], CFG.PRICES[o.package], "대기",
+      o.category.name, o.category.code || "", PRODUCT_NAMES[o.package], amount_(o), "대기",
       expected, emph, added, o.memo || "", "동의 " + Utilities.formatDate(now, "Asia/Seoul", "yyyy-MM-dd HH:mm"), folder.getUrl(), "",
     ]));
 
     const token = Utilities.getUuid();
-    const state = { token: token, folderId: folder.getId(), expected: expected, received: 0, exp: now.getTime() + CFG.TOKEN_HOURS * 3600e3, order: o };
+    // 신청 내용은 폴더에 두고, 임시 기록(하나 9KB·전체 500KB 한도)에는 필요한 것만 남긴다
+    folder.createFile("신청.json", JSON.stringify(o), "application/json");
+    const brief = { test: test, brand: String(o.brand).slice(0, 60), email: o.email, category: { name: String(o.category.name).slice(0, 40) } };
+    const state = { token: token, folderId: folder.getId(), expected: expected, received: 0, exp: now.getTime() + CFG.TOKEN_HOURS * 3600e3, order: brief };
     PropertiesService.getScriptProperties().setProperty("o_" + orderId, JSON.stringify(state));
+    if (o.requestKey) CacheService.getScriptCache().put(requestKey_(o.requestKey), orderId, 21600);
     return { ok: true, orderId: orderId, token: token, folderUrl: folder.getUrl() };
   } finally {
     lock.releaseLock();
@@ -135,21 +145,21 @@ function photo_(req) {
 
   const folder = DriveApp.getFolderById(st.folderId);
   const name = fileName_(req.orderId, p);
-  // 다시 보내기(재시도)면 같은 이름 파일이 이미 있으니 그대로 돌려준다
+  // 다시 보내기(재시도): 설명까지 적힌 파일은 끝난 것, 없으면 빠진 기록을 마저 남긴다
   const same = folder.getFilesByName(name);
-  if (same.hasNext()) { const f0 = same.next(); return { ok: true, fileId: f0.getId(), name: name, duplicate: true }; }
-
-  const file = folder.createFile(Utilities.newBlob(bytes, p.mime, name));
+  let file = same.hasNext() ? same.next() : null;
+  if (file && file.getDescription()) return { ok: true, fileId: file.getId(), name: name, duplicate: true };
+  if (!file) file = folder.createFile(Utilities.newBlob(bytes, p.mime, name));
   const label = {
     orderId: req.orderId, seq: seq, slot: p.slotId, name: p.slotName, part: p.part, direction: p.direction || "",
     need: p.need || "", emphasis: p.emphasis || null, pin: p.pin || null, original: p.originalName || "", resized: !!p.resized,
   };
-  file.setDescription(JSON.stringify(label));
   sheet_("사진").appendRow(safe_([
     req.orderId, seq, name, p.slotId, p.slotName, p.part || "", p.direction || "", p.need || "",
     p.emphasis ? "★" : "", p.emphasis ? p.emphasis.type || "" : "", p.emphasis ? p.emphasis.memo || "" : "",
     p.pin ? p.pin.face + " " + p.pin.x + "," + p.pin.y : "", p.originalName || "", Math.round(bytes.length / 1024), file.getUrl(), new Date(),
   ]));
+  file.setDescription(JSON.stringify(label));
 
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -165,13 +175,14 @@ function photo_(req) {
 
 // ---------- 마무리: 라벨.json, 상태 바꾸기 ----------
 function finish_(req) {
+  if (!PropertiesService.getScriptProperties().getProperty("o_" + req.orderId) && done_(req.orderId)) return { ok: true, orderId: req.orderId, duplicate: true };
   const st = state_(req.orderId, req.token);
   const folder = DriveApp.getFolderById(st.folderId);
   const files = [];
   const it = folder.getFiles();
   while (it.hasNext()) {
     const f = it.next();
-    if (f.getName() === "라벨.json") continue;
+    if (f.getName() === "라벨.json" || f.getName() === "신청.json") continue;
     let label = {};
     try { label = JSON.parse(f.getDescription() || "{}"); } catch (e) { label = {}; }
     files.push({ file: f.getName(), label: label });
@@ -179,7 +190,9 @@ function finish_(req) {
   files.sort(function (a, b) { return (a.label.seq || 0) - (b.label.seq || 0); });
   must_(files.length >= st.expected, "사진이 아직 다 올라오지 않았어요 (" + files.length + "/" + st.expected + ")");
 
-  const doc = { orderId: req.orderId, finishedAt: new Date().toISOString(), order: st.order, files: files };
+  const saved = folder.getFilesByName("신청.json");
+  const order = saved.hasNext() ? JSON.parse(saved.next().getBlob().getDataAsString()) : st.order;
+  const doc = { orderId: req.orderId, finishedAt: new Date().toISOString(), order: order, files: files };
   const old = folder.getFilesByName("라벨.json");
   while (old.hasNext()) old.next().setTrashed(true);
   folder.createFile("라벨.json", JSON.stringify(doc, null, 2), "application/json");
@@ -189,6 +202,7 @@ function finish_(req) {
   if (cell) {
     const row = cell.getRow(), head = SHEETS.주문;
     sh.getRange(row, head.indexOf("상태") + 1).setValue("접수 완료");
+    sh.getRange(row, head.indexOf("상태") + 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CFG.STATUSES, true).build());
     sh.getRange(row, head.indexOf("사진 수") + 1).setValue(files.length);
     sh.getRange(row, head.indexOf("완료시각") + 1).setValue(new Date());
   }
@@ -256,6 +270,25 @@ function fileName_(orderId, p) {
   if (p.emphasis) parts.push("강조");
   return parts.join("_") + "." + ext;
 }
+function requestKey_(key) { return "rq_" + String(key).slice(0, 200); }
+function done_(orderId) {
+  if (!/^TB-\d{6}-[A-Z0-9]{4}$/.test(orderId || "")) return false;
+  const cell = sheet_("주문").createTextFinder(orderId).matchEntireCell(true).findNext();
+  return !!cell && sheet_("주문").getRange(cell.getRow(), SHEETS.주문.indexOf("상태") + 1).getValue() !== "업로드 중";
+}
+// 같은 의류를 다시 보낸 경우: 올리던 중이면 이어서, 이미 접수됐으면 그 번호를 돌려준다
+function previous_(key) {
+  const orderId = key && CacheService.getScriptCache().get(requestKey_(key));
+  if (!orderId) return null;
+  const raw = PropertiesService.getScriptProperties().getProperty("o_" + orderId);
+  if (raw) { const st = JSON.parse(raw); return { ok: true, orderId: orderId, token: st.token }; }
+  return done_(orderId) ? { ok: true, orderId: orderId, done: true } : null;
+}
+// 수량 할인이 적용된 금액. 정가의 90% 근처보다 낮거나 높으면 정가를 적는다
+function amount_(o) {
+  const list = CFG.PRICES[o.package], a = Math.round(Number(o.amount) || 0);
+  return a >= list * 0.9 - 1000 && a <= list ? a : list;
+}
 function state_(orderId, token) {
   must_(/^TB-\d{6}-[A-Z0-9]{4}$/.test(orderId || ""), "주문번호");
   const raw = PropertiesService.getScriptProperties().getProperty("o_" + orderId);
@@ -264,6 +297,41 @@ function state_(orderId, token) {
   must_(st.token === token, "업로드 열쇠");
   must_(Date.now() < st.exp, "업로드 시간이 지났어요. 처음부터 다시 신청해 주세요");
   return st;
+}
+// 신청 번호나 이메일로 진행 상태만 알려 준다. 이름·연락처·금액·사진은 내보내지 않는다
+function lookup_(q) {
+  const text = String(q || "").trim().toLowerCase();
+  const byId = /^tb-\d{6}-[a-z0-9]{4}$/.test(text);
+  must_(byId || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text), "신청 번호나 이메일 형식");
+  const cache = CacheService.getScriptCache();
+  const key = "lk_" + Utilities.formatDate(new Date(), "Asia/Seoul", "yyMMddHH");
+  const n = Number(cache.get(key) || 0) + 1;
+  must_(n <= CFG.MAX_LOOKUPS_PER_HOUR, "지금 조회가 많아요. 잠시 후 다시 시도해 주세요");
+  cache.put(key, String(n), 3600);
+
+  const head = SHEETS.주문, col = function (name) { return head.indexOf(name); };
+  const orders = sheet_("주문").getDataRange().getValues().slice(1).filter(function (r) {
+    return r[col("상태")] !== "업로드 중" && String(r[col(byId ? "주문번호" : "이메일")]).trim().toLowerCase() === text;
+  }).slice(-50).reverse().map(function (r) {
+    const real = /★실제 상품: (.+?) [\d,]+원/.exec(String(r[col("요청 메모")]));
+    const at = r[col("접수시각")];
+    return {
+      orderId: r[col("주문번호")],
+      date: at instanceof Date ? Utilities.formatDate(at, "Asia/Seoul", "yyyy-MM-dd") : String(at).slice(0, 10),
+      category: r[col("카테고리")],
+      product: real ? real[1] : r[col("패키지")],
+      status: r[col("상태")],
+    };
+  });
+  return { ok: true, orders: orders };
+}
+// 올리다 만 신청의 임시 기록을 지운다 (저장 공간 500KB 한도)
+function cleanExpired_() {
+  const props = PropertiesService.getScriptProperties(), all = props.getProperties();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf("o_") !== 0) return;
+    try { if (Date.now() > JSON.parse(all[k]).exp) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+  });
 }
 function rateLimit_() {
   const cache = CacheService.getScriptCache();

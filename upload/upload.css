@@ -140,9 +140,6 @@ h3 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .amt { font-family: var(--en); font-size: 32px; font-weight: 600; margin: 8px 0 16px; }
 .paybtns { display: flex; gap: 6px; justify-content: center; margin-bottom: 16px; }
 .paybtns span { border: 1px solid var(--b200); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
-.handoff { text-align: left; margin: 28px 0; background: var(--b100); border-radius: 14px; padding: 14px; }
-.handoff summary { cursor: pointer; font-size: 14px; font-weight: 500; }
-.handoff pre { font-size: 11.5px; white-space: pre-wrap; margin-top: 10px; max-height: 360px; overflow: auto; }
 
 /* 휴대폰 */
 @media (max-width: 860px) {
