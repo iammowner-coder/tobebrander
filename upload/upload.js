@@ -550,7 +550,6 @@ async function send() {
     use(g.state.catCode); ({ S, ADDS } = g.state);
     const meta = orderMeta(f, g.pkg);
     if (count > 1) meta.memo = `[묶음 ${bundle} · ${i + 1}/${count}]${discount ? ` [옷 ${count}벌 · 수량 할인 ${won(discount)} · 묶음 합계 ${won(total)}]` : ""} ${meta.memo}`.trim();
-    meta.memo = actualProductMemo(meta); // 옛 서버의 가격표와 달라 실제 상품·금액을 늘 메모에 남긴다
     meta.amount = amounts[i];
     const items = buildItems();
     // 같은 의류를 다시 보내도 접수가 두 번 생기지 않게 하는 열쇠 (사진을 바꾸면 새 접수)
@@ -568,7 +567,7 @@ async function sendAll() {
     try {
       if (!o.orderId) {
         renderSend(stage(o, "이미지 분류 중…"));
-        const r = await createOrder(o.meta);
+        const r = await API.post({ action: "create", order: o.meta });
         o.orderId = r.orderId; o.token = r.token; o.folderUrl = r.folderUrl;
         if (r.done) { o.done = true; o.items.forEach((x) => { x.status = "done"; }); } // 이미 접수된 의류
       }
@@ -596,18 +595,6 @@ async function sendAll() {
   removeEventListener("beforeunload", guard);
   await new Promise((ok) => setTimeout(ok, 600)); // 막대가 끝까지 차는 걸 보여 준다
   renderDone();
-}
-function actualProductMemo(meta) {
-  const product = PRODUCTS[meta.package];
-  return `★실제 상품: ${product.name} ${won(product.price)} (패키지·금액 칸 무시) ${meta.memo}`.trim();
-}
-// 구버전 서버가 모르는 상품은 이미지 팩으로 접수하고 실제 상품은 메모 첫 줄에 남긴다.
-async function createOrder(meta) {
-  try { return await API.post({ action: "create", order: meta }); }
-  catch (err) {
-    if (meta.package === "image" || !/패키지/.test(err.message)) throw err;
-    return API.post({ action: "create", order: { ...meta, package: "image" } });
-  }
 }
 async function sendPhotos(o) {
   for (const it of o.items) {
