@@ -16,7 +16,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
 DATA = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.join(ROOT, "backend", ".mock_data")
-PRICES = {"image": 129900, "content": 249900, "full": 399900}
+VERSION = "2026-12-09.1"
+PRICES = {"nukki": 79000, "concept": 99000, "image": 129000, "content": 299000,
+          "nukki_content": 378000, "full": 399000}
+PRODUCT_NAMES = {"nukki": "누끼 단품", "concept": "컨셉샷 단품", "image": "이미지 팩", "content": "콘텐츠 팩",
+                 "nukki_content": "누끼 + 숏폼", "full": "풀 패키지"}
 ORDERS = {}
 FAILED = {}
 FAIL_ONCE = None
@@ -63,7 +67,7 @@ def create(o):
     os.makedirs(folder)
     slots = o.get("slots") or []
     append("주문", [datetime.now().isoformat(" ", "seconds"), oid, "업로드 중", "테스트" if test else "실제", o["brand"], o.get("name", ""), o["email"], o.get("phone", ""), o.get("instagram", ""),
-                   o["category"]["name"], o["category"].get("code", ""), {"image": "이미지 팩", "content": "콘텐츠 팩", "full": "풀 패키지"}[o["package"]], PRICES[o["package"]], "대기", n,
+                   o["category"]["name"], o["category"].get("code", ""), PRODUCT_NAMES[o["package"]], PRICES[o["package"]], "대기", n,
                    ", ".join(s["name"] for s in slots if s.get("emphasis")), ", ".join(s["name"] for s in slots if s.get("added")), o.get("memo", ""), "동의", folder, ""])
     tok = str(uuid.uuid4())
     ORDERS[oid] = {"token": tok, "folder": folder, "expected": n, "order": o, "labels": {}}
@@ -139,6 +143,11 @@ def inquiry(q):
 
 
 class H(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.split("?")[0] == "/mock-api":
+            return self.reply({"ok": True, "service": "tobebrander-upload", "version": VERSION})
+        return super().do_GET()
+
     def do_POST(self):
         global FAIL_ONCE
         if self.path.split("?")[0] != "/mock-api":
@@ -152,6 +161,9 @@ class H(SimpleHTTPRequestHandler):
         except Exception as e:  # Apps Script 처럼 200 + ok:false
             out = {"ok": False, "error": str(e)}
         time.sleep(0.15)  # 네트워크 지연 흉내
+        self.reply(out)
+
+    def reply(self, out):
         b = json.dumps(out, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")

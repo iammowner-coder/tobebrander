@@ -1,19 +1,13 @@
-// 사진 올리기: 카테고리 → 사진 올리기(옷 그림 + 부위 칸 + 강조 + 부위 추가) → 신청 정보 → 전송(구글 드라이브·시트) → 완료
+// 옷 목록 → 종류·사진 저장 → 옷별 상품 선택 → 신청 정보 → 전송 → 완료
 const C = window.UPLOAD_CONFIG, D = window.DRAWINGS, API = window.TB_API;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const MAX_EMPH = 3, MAX_ADD = 3, K = 20; // 강조 최대 개수, 부위 추가 최대 개수, 카테고리 데이터가 적을 때 대분류 비중에 기대는 정도
 const MAX_FILE = 50 * 1024 * 1024, SHRINK_OVER = 14 * 1024 * 1024; // 받는 최대 크기, 이보다 크면 줄여서 보냄
-const PRICE = { image: 129900, content: 249900, full: 399900 };
-const KEYS = ["image", "content", "full"];
-// 수량 할인: 5개 이상 5%, 10개 이상 10% (main.js와 같게)
-const rateFor = (n) => (n >= 10 ? 0.1 : n >= 5 ? 0.05 : 0);
-const totalOf = (pkgs) => Math.floor((pkgs.reduce((a, k) => a + PRICE[k], 0) * (1 - rateFor(pkgs.length))) / 100) * 100;
-let LIST = [], gi = 0; // 신청하는 옷들: {pkg, state:{catCode,S,ADDS}|null, done}
-const PK = { image: "이미지 팩", content: "콘텐츠 팩", full: "풀 패키지" };
-const plan = { image: 0, content: 0, full: 1 };
 const won = (n) => n.toLocaleString("ko-KR") + "원";
 const TEST = API.test; // ?test=1 이면 테스트 신청 (시트·폴더에 테스트로 표시)
+let LIST = [], editing = null, db = null, testFilling = false;
+let lastDraftTime = 0;
 
 const TIPS = {
   COLLAR: "목 둘레 시보리·봉제가 보이게 정면에서 가까이", SLEEVE: "소매 끝 봉제와 소매 폭이 보이게", CUFF: "소매끝·밑단 마감이 보이게 가까이",
@@ -51,8 +45,10 @@ let screen = 1;
 function go(n) {
   screen = n;
   ["s0", "s1", "s2", "s3", "s4", "s5"].forEach((id, i) => ($("#" + id).hidden = i !== n));
-  document.querySelectorAll("[data-garment]").forEach((el) => (el.textContent = LIST[gi] ? `옷 ${gi + 1}/${LIST.length} · ${PK[LIST[gi].pkg]}` : ""));
-  document.querySelectorAll('[data-nav="prev"]').forEach((b) => (b.hidden = gi === 0));
+  document.querySelectorAll("[data-garment]").forEach((el) => {
+    const index = LIST.findIndex((g) => g.id === editing?.id);
+    el.textContent = index < 0 ? "옷 추가" : `옷 ${index + 1}`;
+  });
   document.querySelectorAll("#steps li").forEach((li) => {
     const k = +li.dataset.step, cur = Math.min(n, 4); li.className = k === cur ? "on" : k < cur ? "done" : "";
   });
@@ -64,12 +60,13 @@ function score(parts) {
   const n = cat.n_detail, dict = Object.fromEntries(C.dictionary[cat.group].map((d) => [d.part, d.share]));
   return Math.max(...parts.map((p) => ((cat.share[p] || 0) * n + (dict[p] || 0) * K) / (n + K)));
 }
-function allSlots() {
-  const s = sil.slots.map((x) => ({ ...x, region: true }));
+function slotsFor(silhouette, added) {
+  const s = silhouette.slots.map((x) => ({ ...x, region: true }));
   const common = C.common.filter((x) => x.id !== "extra").map((x) => ({ ...x, parts: x.part ? [x.part] : [], region: false }));
-  const adds = ADDS.map((a, i) => ({ id: a.id, name: addName(a, i), parts: [a.part || "OTHER"], face: a.pin.face, need: "opt", region: false, added: a, no: i + 1 }));
+  const adds = added.map((a, i) => ({ id: a.id, name: addName(a, i), parts: [a.part || "OTHER"], face: a.pin.face, need: "opt", region: false, added: a, no: i + 1 }));
   return [...s, ...common, ...adds];
 }
+const allSlots = () => slotsFor(sil, ADDS);
 const slotById = (id) => allSlots().find((s) => s.id === id);
 const addName = (a, i) => a.name ? `${a.name}(${a.dir})` : `추가 부위 ${i + 1}`;
 const hasRegion = (id) => !!(draw.front.regions[id] || draw.back.regions[id]);
@@ -83,22 +80,43 @@ function use(code) { // 화면 없이 그 종류의 설정만 불러온다
   draw = D[cat.silhouette] || D[cat.group === "바지" ? "_BOTTOM" : "_TOP"];
   placing = false; face = "front"; active = null;
 }
-function showCat() { $(".cuts").hidden = LIST[gi].pkg === "content"; $("#crumb").textContent = `${cat.top} › ${cat.name} · 옷 그림: ${sil.name}`; render(); go(2); }
-function openCat(code) {
-  const kept = LIST[gi].state;
-  use(code);
-  if (kept?.catCode === code) ({ S, ADDS } = kept);
-  else { ADDS = []; S = {}; allSlots().forEach((s) => (S[s.id] = blank())); }
-  save(); showCat();
+function showCat() {
+  $(".cuts").hidden = Boolean(editing.pkg && !PRODUCTS[editing.pkg].cutout);
+  $("#cutNote").hidden = $(".cuts").hidden; // 누끼가 없는 상품에는 누끼 안내를 감춘다
+  $("#crumb").textContent = `${cat.top} › ${cat.name} · 옷 그림: ${sil.name}`;
+  go(2); render();
 }
-// 옷 여러 벌: 지금 옷을 저장하고 다른 옷을 연다
-function save() { if (cat && LIST[gi]) LIST[gi].state = { catCode, S, ADDS }; }
-function load(i) {
-  gi = i; const g = LIST[i]; g.done = false;
-  if (g.state) { use(g.state.catCode); ({ S, ADDS } = g.state); showCat(); }
-  else { cat = null; renderCats(); go(1); }
+function openCat(code) {
+  if (catCode !== code) {
+    if (countPhotos(S) && !confirm("옷 종류를 바꾸면 올린 사진을 새로 골라야 해요. 바꿀까요?")) return;
+    releasePhotos(S, editing.state?.S);
+    use(code); ADDS = []; S = {};
+    allSlots().forEach((s) => (S[s.id] = blank()));
+  }
+  showCat();
+}
+function editGarment(g) {
+  editing = g;
+  if (g.state) {
+    use(g.state.catCode);
+    S = Object.fromEntries(Object.entries(g.state.S).map(([id, s]) =>
+      [id, { ...s, photos: [...s.photos], files: [...s.files], emph: s.emph ? { ...s.emph } : null }]));
+    ADDS = g.state.ADDS.map((a) => ({ ...a, pin: { ...a.pin } }));
+    addSeq = ADDS.reduce((max, a) => Math.max(max, Number(a.id.split("_")[1])), 0);
+    showCat();
+  } else {
+    renderCats(); go(1);
+  }
 }
 const blank = () => ({ photos: [], files: [], none: false, emph: null });
+const countPhotos = (slots) => Object.values(slots).reduce((n, s) => n + s.photos.length, 0);
+function releasePhotos(slots, kept = {}) {
+  const retained = new Set(Object.values(kept).flatMap((s) => s.photos));
+  for (const s of Object.values(slots)) {
+    s.photos.filter((url) => !retained.has(url)).forEach((url) => URL.revokeObjectURL(url));
+  }
+}
+function releaseEditPhotos(slots) { releasePhotos(slots, editing.state?.S); }
 function stateOf(id) {
   const s = S[id]; if (!s) return "";
   if (s.none) return "none";
@@ -166,7 +184,7 @@ function card(s, hot) {
       ${s.need === "ifany" ? `<label class="none-chk"><input type="checkbox" data-act="none" data-id="${s.id}" ${st.none ? "checked" : ""}> 이 옷에는 없어요</label>` : ""}
       ${st.none || s.id.startsWith("full_") ? "" : `<button class="emph-btn ${emphOn ? "on" : ""}" data-act="emph" data-id="${s.id}">★ 이 부분 강조</button>`}
     </div>
-    ${emphOn && !st.none ? `<div class="emph"><p>어떤 점을 보여 주고 싶나요? 이 부위는 누끼 세부 컷 한 자리에 꼭 들어가요.</p>
+    ${emphOn && !st.none ? `<div class="emph"><p>어떤 점을 보여 주고 싶나요? 누끼를 신청하면 이 부위가 세부 컷 한 자리에 들어가요.</p>
       <div class="types">${EMPH_TYPES.map((t) => `<button data-act="type" data-id="${s.id}" data-t="${t}" class="${st.emph.type === t ? "on" : ""}">${t}</button>`).join("")}</div>
       <input data-act="memo" data-id="${s.id}" maxlength="80" placeholder="한 줄 메모 (예: 새 봉제 방식이라 박음질이 보이게)" value="${esc(st.emph.memo)}" aria-label="강조 메모"></div>` : ""}
   </div>`;
@@ -234,19 +252,21 @@ function allocate() {
 function renderCuts() {
   $("#cutRow").innerHTML = allocate().map((c, i) => `<li><div class="th">${c.img ? `<img src="${c.img}" alt="">` : i + 1}</div><b>${esc(i < 2 ? c.name : "세부 · " + c.name)}</b><span class="src ${c.src === "강조" ? "s" : c.src === "보완" ? "f" : ""}">${c.src === "강조" ? "★ 강조" + (c.type ? " · " + c.type : "") : c.src === "보완" ? "올린 사진으로 보완" : c.src === "아직" ? "사진을 기다려요" : "올린 사진"}</span></li>`).join("");
 }
+function photoStatus(all, slots) {
+  const req = all.filter((s) => s.need === "req"), ifany = all.filter((s) => s.need === "ifany"), opt = all.filter((s) => s.need === "opt");
+  const ok = (s) => slots[s.id].photos.length > 0 || slots[s.id].none;
+  const missing = [...req, ...ifany].filter((s) => !ok(s));
+  const unnamed = all.some((s) => s.added && slots[s.id].photos.length && !s.added.name);
+  return { req, ifany, opt, ok, missing, unnamed };
+}
 function progress() {
   const all = allSlots();
-  const req = all.filter((s) => s.need === "req"), ifany = all.filter((s) => s.need === "ifany"), opt = all.filter((s) => s.need === "opt");
-  const ok = (s) => S[s.id].photos.length > 0 || S[s.id].none;
+  const { req, ifany, opt, ok, missing, unnamed } = photoStatus(all, S);
   const r = req.filter(ok).length, i = ifany.filter(ok).length, o = opt.filter((s) => S[s.id].photos.length).length;
   const e = all.filter((s) => S[s.id].emph).length;
   $("#prog").innerHTML = `<span>필수 <b>${r}/${req.length}</b></span><span>있으면 필수 <b>${i}/${ifany.length}</b></span><span>선택 <b>${o}/${opt.length}</b></span><span>★ 강조 <b>${e}/${MAX_EMPH}</b></span>`;
-  const unnamed = ADDS.filter((a) => S[a.id].photos.length && !a.name).length;
-  const done = r === req.length && i === ifany.length && !unnamed;
-  $("#toS3").disabled = !done;
-  $("#toS3").textContent = LIST.some((g, i) => i !== gi && !g.done) ? "저장하고 다음 옷" : "다음: 신청 정보";
-  const left = [...req, ...ifany].filter((s) => !ok(s)).map((s) => s.name);
-  $("#barMsg").textContent = done ? "필요한 사진이 다 모였어요." : left.length ? `남은 칸: ${left.slice(0, 3).join(", ")}${left.length > 3 ? ` 외 ${left.length - 3}개` : ""}` : "추가한 부위의 이름을 골라 주세요.";
+  $("#barMsg").textContent = missing.length ? `남은 칸: ${missing.slice(0, 3).map((s) => s.name).join(", ")}${missing.length > 3 ? ` 외 ${missing.length - 3}개` : ""}`
+    : unnamed ? "추가한 부위의 이름을 골라 주세요." : "필요한 사진이 다 모였어요.";
 }
 function render() { renderGarment(); renderCards(); renderCuts(); progress(); requestAnimationFrame(drawLeaders); }
 
@@ -269,31 +289,32 @@ $("#garment").addEventListener("click", (e) => {
 });
 let pending = null;
 $("#file").onchange = (e) => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f || !pending) return;
+  const f = e.target.files[0]; e.target.value = ""; if (!f || !pending || testFilling || screen !== 2) return;
   const okType = /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name);
   if (!okType) { alert("사진 파일(jpg·png·heic·webp)만 올릴 수 있어요."); pending = null; return; }
   if (f.size > MAX_FILE) { alert("사진 1장은 50MB까지 올릴 수 있어요."); pending = null; return; }
+  if (countPhotos(S) >= 40) { alert("옷 한 벌에 사진은 40장까지 올릴 수 있어요."); pending = null; return; }
   S[pending].photos.push(URL.createObjectURL(f)); S[pending].files.push(f);
   active = slotById(pending).region ? pending : active; pending = null; render();
 };
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-act]"); if (!b || b.tagName === "INPUT" || b.tagName === "SELECT") return;
+  const b = e.target.closest("[data-act]"); if (!b || b.tagName === "INPUT" || b.tagName === "SELECT" || testFilling) return;
   const id = b.dataset.id, st = S[id];
   if (b.dataset.act === "add") { pending = id; $("#file").click(); }
-  if (b.dataset.act === "del") { const i = +b.dataset.i; URL.revokeObjectURL(st.photos[i]); st.photos.splice(i, 1); st.files.splice(i, 1); render(); }
+  if (b.dataset.act === "del") { const i = +b.dataset.i; releaseEditPhotos({ [id]: { photos: [st.photos[i]] } }); st.photos.splice(i, 1); st.files.splice(i, 1); render(); }
   if (b.dataset.act === "emph") {
     if (!st.emph && Object.values(S).filter((x) => x.emph).length >= MAX_EMPH) { alert(`강조는 ${MAX_EMPH}곳까지 할 수 있어요.`); return; }
     st.emph = st.emph ? null : { type: null, memo: "", at: Date.now() }; active = id; render();
   }
   if (b.dataset.act === "type") { st.emph.type = b.dataset.t; render(); }
   if (b.dataset.act === "dir") { ADDS.find((a) => a.id === id).dir = b.dataset.d; render(); }
-  if (b.dataset.act === "deladd") { ADDS = ADDS.filter((a) => a.id !== id); delete S[id]; if (active === id) active = null; render(); }
+  if (b.dataset.act === "deladd") { releaseEditPhotos({ [id]: st }); ADDS = ADDS.filter((a) => a.id !== id); delete S[id]; if (active === id) active = null; render(); }
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t.dataset.act === "pname") { const a = ADDS.find((x) => x.id === t.dataset.id), d = C.dictionary[cat.group].find((x) => x.part === t.value);
     a.part = t.value; a.name = d ? d.name : ""; render(); if (!d) document.querySelector(`[data-act="pcustom"][data-id="${a.id}"]`)?.focus(); return; }
-  if (t.dataset.act === "none") { const s = S[t.dataset.id]; s.none = t.checked; if (t.checked) { s.photos = []; s.files = []; s.emph = null; } render(); }
+  if (t.dataset.act === "none") { const s = S[t.dataset.id]; s.none = t.checked; if (t.checked) { releaseEditPhotos({ [t.dataset.id]: s }); s.photos = []; s.files = []; s.emph = null; } render(); }
 });
 document.addEventListener("input", (e) => { const t = e.target; if (t.dataset.act === "memo") S[t.dataset.id].emph.memo = t.value;
   if (t.dataset.act === "pcustom") { const i = ADDS.findIndex((x) => x.id === t.dataset.id); ADDS[i].name = t.value.trim();
@@ -301,51 +322,182 @@ document.addEventListener("input", (e) => { const t = e.target; if (t.dataset.ac
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (screen === 2) render(); }, 80); });
 addEventListener("scroll", () => { if (screen === 2) drawLeaders(); }, { passive: true });
 
-// ---------- 3. 신청 정보 ----------
-function nextGarment() {
-  const i = LIST.findIndex((g) => !g.done);
-  if (i >= 0) load(i); else { renderSum(); go(3); }
+// ---------- 0. 임시저장 옷 목록 ----------
+function newGarment(pkg = "") {
+  lastDraftTime = Math.max(Date.now(), lastDraftTime + 1);
+  const entropy = crypto.getRandomValues(new Uint32Array(2)).join("-");
+  return { id: `${lastDraftTime}-${entropy}`, pkg, state: null, dismissed: false };
 }
-$("#toS3").onclick = () => { save(); LIST[gi].done = true; nextGarment(); };
-$("#back2").onclick = () => load(LIST.length - 1);
+
+function storageUnavailable() {
+  $("#draftNotice").textContent = "브라우저에 임시저장할 수 없어요. 이 창을 열어 두고 신청해 주세요.";
+}
+async function writeDrafts(action) {
+  if (!db) return false;
+  try {
+    await Drafts.run(db, "readwrite", action);
+    return true;
+  } catch {
+    $("#draftNotice").textContent = "최근 변경을 브라우저에 임시저장하지 못했어요. 이 창을 열어 두고 신청해 주세요.";
+    return false;
+  }
+}
+function persist(g) {
+  const state = g.state;
+  if (!state) return writeDrafts((store) => store.put(g));
+  // 미리보기 주소는 이 페이지에서만 유효하다. 실제 사진 파일을 저장한다.
+  const slots = Object.fromEntries(Object.entries(state.S).map(([id, s]) =>
+    [id, { files: s.files, none: s.none, emph: s.emph }]));
+  return writeDrafts((store) => store.put({ ...g, state: { ...state, S: slots } }));
+}
+function restore(g) {
+  if (g.state) {
+    for (const s of Object.values(g.state.S)) s.photos = s.files.map((file) => URL.createObjectURL(file));
+  }
+  return g;
+}
+
+const listEstimate = () => estimateOrder(LIST.filter((g) => g.pkg).map((g) => [g.pkg, 1]));
+function photosReady(g) {
+  if (!g.state) return false;
+  const { catCode, S, ADDS } = g.state;
+  const { missing, unnamed } = photoStatus(slotsFor(C.silhouettes[C.categories[catCode].silhouette], ADDS), S);
+  return !missing.length && !unnamed;
+}
+function contents(product) {
+  return PRODUCT_OPTIONS.filter(({ field }) => product[field]).map(({ label, field, unit }) =>
+    `${label} ${product[field]}${unit}`).join(" + ");
+}
+function recommendation(g, discount) {
+  if (!g.pkg || g.pkg === "full" || g.dismissed) return "";
+  const product = PRODUCTS[g.pkg];
+  const extra = Object.fromEntries(PRODUCT_OPTIONS.map(({ field }) => [field, PRODUCTS.full[field] - product[field]]));
+  const diff = estimateOrder(LIST.filter((x) => x.pkg).map((x) => [x === g ? "full" : x.pkg, 1])).total - listEstimate().total;
+  return `<div class="upgrade">
+    <div><b>${won(diff)} 더하면 풀 패키지</b><p>${contents(extra)} 추가${discount ? " · 수량 할인 적용 차액" : ""}</p></div>
+    <button class="btn btn-gray btn-sm" data-list="upgrade" type="button">풀 패키지로 바꾸기</button>
+    <button class="draft-link upgrade-close" data-list="dismiss" type="button" aria-label="풀 패키지 추천 닫기">×</button>
+  </div>`;
+}
+function garmentCard(g, i, discount) {
+  const product = PRODUCTS[g.pkg];
+  const slots = g.state?.S;
+  const photos = slots ? ["full_front", "full_back", "full_side", ...Object.keys(slots).filter((id) => !id.startsWith("full_"))]
+    .flatMap((id) => (slots[id]?.photos || []).map((url, j) => ({ url, name: slots[id].files[j].name }))) : [];
+  const thumbnails = photos.map(({ url, name }) => `<img loading="lazy" src="${url}" alt="${esc(name || "옷 사진")}" title="${esc(name)}">`);
+  const title = `옷 ${i + 1}${g.state ? " · " + esc(C.categories[g.state.catCode].name) : ""}`;
+  return `<article class="draft-card" data-id="${g.id}">
+    <div class="draft-head"><h2>${title}</h2><div>
+      <button class="draft-link" data-list="edit" type="button">${g.state ? "사진 수정" : "종류 선택 · 사진 올리기"}</button>
+      <button class="draft-link" data-list="delete" type="button">삭제</button>
+    </div></div>
+    ${photos.length ? `<p class="draft-photo-count">사진 ${photos.length}장${photosReady(g) ? "" : " · 확인할 칸이 있어요"}</p><div class="draft-photos">${thumbnails.slice(0, 4).join("")}</div>` : '<p class="draft-photo-count">올린 사진이 없어요.</p>'}
+    ${photos.length > 4 ? `<details class="draft-more"><summary>사진 ${photos.length - 4}장 더 보기</summary><div class="draft-photos">${thumbnails.slice(4).join("")}</div></details>` : ""}
+    <div class="draft-options" role="group" aria-label="옷 ${i + 1} 상품 선택">
+      ${PRODUCT_OPTIONS.map(({ label, field }) => `<label><input type="checkbox" data-option="${field}" ${product?.[field] ? "checked" : ""}> ${label}</label>`).join("")}
+    </div>
+    <div class="draft-price" aria-live="polite">${product ? `<div><b>${product.name}</b><span>${contents(product)}</span></div><strong>${won(product.price)}</strong>` : "<span>필요한 상품을 골라 주세요.</span>"}</div>
+    ${recommendation(g, discount)}
+  </article>`;
+}
+function renderList() {
+  const { count, discount, total } = listEstimate();
+  const expanded = new Set([...document.querySelectorAll("#draftList details[open]")].map((el) => el.closest(".draft-card").dataset.id));
+  $("#draftList").innerHTML = LIST.length ? LIST.map((g, i) => garmentCard(g, i, discount)).join("")
+    : '<p class="draft-empty">옷을 추가해 사진을 올려 보세요.</p>';
+  document.querySelectorAll("#draftList details").forEach((el) => { el.open = expanded.has(el.closest(".draft-card").dataset.id); });
+  $("#clearDrafts").hidden = !LIST.length;
+  $("#toInfo").disabled = !LIST.length;
+  $("#listMsg").textContent = "";
+  $("#planCount").textContent = count ? `합계 · 옷 ${count}벌${discount ? ` · ${won(discount)} 할인` : ""}` : "합계";
+  $("#planTotal").textContent = won(total);
+}
+function resetEditor() {
+  editing = null; cat = null; catCode = null; S = {}; ADDS = []; pending = null; addSeq = 0;
+}
+function showList() { resetEditor(); renderList(); go(0); }
+function keepGarment() {
+  const g = editing;
+  releasePhotos(g.state?.S || {}, S);
+  g.state = { catCode, S, ADDS };
+  if (!LIST.includes(g)) LIST.push(g);
+  return persist(g);
+}
+
+$("#addGarment").onclick = () => editGarment(newGarment());
+$("#clearDrafts").onclick = () => {
+  if (!confirm("임시저장한 옷과 사진을 모두 지울까요?")) return;
+  LIST.forEach((g) => releasePhotos(g.state?.S || {}));
+  LIST = [];
+  writeDrafts((store) => store.clear());
+  renderList();
+  $("#addGarment").focus();
+};
+$("#draftList").onclick = (e) => {
+  const button = e.target.closest("[data-list]");
+  if (!button) return;
+  const id = button.closest(".draft-card").dataset.id;
+  const g = LIST.find((row) => row.id === id);
+  const action = button.dataset.list;
+  if (action === "edit") { editGarment(g); return; }
+  if (action === "delete") {
+    if (countPhotos(g.state?.S || {}) && !confirm("이 옷과 올린 사진을 목록에서 지울까요?")) return;
+    releasePhotos(g.state?.S || {});
+    LIST = LIST.filter((row) => row !== g);
+    writeDrafts((store) => store.delete(id));
+  } else {
+    if (action === "upgrade") g.pkg = "full";
+    if (action === "dismiss") g.dismissed = true;
+    persist(g);
+  }
+  renderList();
+  ($(`[data-id="${id}"] [data-list="edit"]`) || $("#addGarment")).focus({ preventScroll: true });
+};
+$("#draftList").onchange = (e) => {
+  const choice = e.target;
+  if (!choice.matches("[data-option]")) return;
+  const card = choice.closest(".draft-card");
+  const g = LIST.find((row) => row.id === card.dataset.id);
+  const options = [...card.querySelectorAll("[data-option]:checked")].map((el) => el.dataset.option);
+  g.pkg = productFor(options);
+  persist(g);
+  renderList();
+  if (g.pkg === "full" && !options.includes("cutout")) $("#listMsg").textContent = "컨셉샷과 숏폼을 함께 고르면 풀 패키지로 적용돼요(누끼 7컷 포함).";
+  $(`[data-id="${g.id}"] [data-option="${choice.dataset.option}"]`).focus({ preventScroll: true });
+};
+$("#saveGarment").onclick = async () => {
+  if (testFilling || !editing) return;
+  const button = $("#saveGarment");
+  button.disabled = true;
+  $("#s2").inert = true;
+  await keepGarment();
+  showList();
+  $("#s2").inert = false;
+  button.disabled = false;
+};
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-nav]"); if (!b) return;
-  if (screen === 2) save();
-  if (b.dataset.nav === "plan") go(0);
+  const b = e.target.closest("[data-nav]"); if (!b || testFilling) return;
+  if (b.dataset.nav === "list") { releaseEditPhotos(S); showList(); }
   if (b.dataset.nav === "cat") { renderCats(); go(1); }
-  if (b.dataset.nav === "prev") load(gi - 1);
-  if (b.dataset.nav === "edit") load(+b.dataset.i);
 });
 
-// ---------- 0. 상품 선택 ----------
-function renderPlan() {
-  document.querySelectorAll("#plan .pl").forEach((l) => (l.querySelector("output").textContent = plan[l.dataset.key]));
-  const pkgs = KEYS.flatMap((k) => Array(plan[k]).fill(k)), n = pkgs.length;
-  $("#planCount").textContent = n ? `패키지 ${n}개${rateFor(n) ? ` · ${rateFor(n) * 100}% 할인` : ""}` : "1개 이상 골라 주세요";
-  $("#planTotal").textContent = won(totalOf(pkgs));
-  $("#toCat").disabled = !n;
-}
-$("#plan").onclick = (e) => {
-  const b = e.target.closest("[data-step]"); if (!b) return;
-  const k = b.closest(".pl").dataset.key;
-  plan[k] = Math.min(20, Math.max(0, plan[k] + +b.dataset.step)); renderPlan();
+// ---------- 3. 신청 정보 ----------
+$("#toInfo").onclick = () => {
+  const i = LIST.findIndex((g) => !g.pkg || !photosReady(g));
+  if (i >= 0) {
+    const g = LIST[i];
+    $("#listMsg").textContent = `옷 ${i + 1}${g.pkg ? "의 필요한 사진과 부위 정보를 채워 주세요." : "에 필요한 상품을 골라 주세요."}`;
+    const card = $(`[data-id="${g.id}"]`);
+    $(g.pkg ? '[data-list="edit"]' : "[data-option]", card).focus();
+    return;
+  }
+  renderSum(); go(3);
 };
-function buildList() { // 이미 올린 옷은 같은 패키지 자리에 그대로 남긴다
-  const old = [...LIST];
-  LIST = KEYS.flatMap((pkg) => Array.from({ length: plan[pkg] }, () => {
-    const i = old.findIndex((g) => g.pkg === pkg);
-    return i >= 0 ? old.splice(i, 1)[0] : { pkg, state: null, done: false };
-  }));
-  gi = 0;
-}
-$("#toCat").onclick = () => { buildList(); nextGarment(); };
-const photoCount = () => Object.values(S).reduce((a, s) => a + s.photos.length, 0);
+$("#back2").onclick = showList;
 function renderSum() {
-  const rows = LIST.map((g, i) => {
-    const slots = Object.values(g.state.S);
-    return `<li>옷 ${i + 1} · <b>${PK[g.pkg]}</b> · ${esc(C.categories[g.state.catCode].name)} · 사진 ${slots.reduce((a, s) => a + s.photos.length, 0)}장 · ${won(PRICE[g.pkg])} <button type="button" data-nav="edit" data-i="${i}">수정</button></li>`;
-  }).join("");
-  $("#orderSum").innerHTML = `<b>패키지 ${LIST.length}개</b><ul>${rows}<li>합계 <b>${won(totalOf(LIST.map((g) => g.pkg)))}</b>${rateFor(LIST.length) ? ` (${rateFor(LIST.length) * 100}% 할인)` : ""} · 결제는 사진 확인 후 이메일로 안내해요</li></ul>`;
+  const { count, discount, total } = listEstimate();
+  const rows = LIST.map((g, i) => `<li>옷 ${i + 1} · <b>${PRODUCTS[g.pkg].name}</b> · ${esc(C.categories[g.state.catCode].name)} · 사진 ${countPhotos(g.state.S)}장 · ${won(PRODUCTS[g.pkg].price)}</li>`).join("");
+  $("#orderSum").innerHTML = `<b>옷 ${count}벌</b><ul>${rows}<li>합계 <b>${won(total)}</b>${discount ? ` (수량 할인 ${won(discount)})` : ""} · 계좌이체 선결제 (사진 확인 후 결제 금액과 입금 계좌를 이메일로 안내해요)</li></ul>`;
 }
 $("#orderForm").onsubmit = (e) => {
   e.preventDefault(); const f = e.target;
@@ -357,7 +509,7 @@ $("#orderForm").onsubmit = (e) => {
 };
 
 // ---------- 4. 전송 ----------
-let JOB = null; // {orders:[{meta, items, orderId, token}], items: 전체 사진} · 옷 1장 = 접수 1건
+let JOB = null; // 옷 1벌 = 접수 1건
 const DIR_OF = { front: "앞", back: "뒤" };
 function buildItems() {
   const items = []; let seq = 0;
@@ -375,27 +527,30 @@ function buildItems() {
   }
   return items;
 }
-function orderMeta(f) {
+function orderMeta(f, pkg) {
   return {
     test: TEST, brand: f.brand.value.trim(), name: f.who.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), instagram: f.instagram.value.trim(),
-    memo: f.memo.value.trim(), consent: f.consent.checked, package: LIST[gi].pkg,
-    category: { code: catCode, name: cat.name, silhouette: cat.silhouette }, photoCount: photoCount(),
+    memo: `${f.memo.value.trim()} [작업 예시 사용: ${f.exampleConsent.checked ? "동의" : "미동의"}]`.trim(),
+    consent: f.consent.checked, package: pkg,
+    category: { code: catCode, name: cat.name, silhouette: cat.silhouette }, photoCount: countPhotos(S),
     slots: allSlots().filter((s) => S[s.id].photos.length || S[s.id].none).map((s) => ({ id: s.id, name: s.name, parts: s.parts, photos: S[s.id].photos.length, none: S[s.id].none || undefined,
       added: s.added ? { direction: s.added.dir, pin: s.added.pin } : undefined, emphasis: S[s.id].emph ? { type: S[s.id].emph.type, memo: S[s.id].emph.memo } : undefined })),
-    nukkiPlan: allocate().map((c, i) => ({ cut: i + 1, name: c.name, from: c.src })),
+    nukkiPlan: PRODUCTS[pkg].cutout ? allocate().map((c, i) => ({ cut: i + 1, name: c.name, from: c.src })) : [],
   };
 }
 const guard = (e) => { e.preventDefault(); e.returnValue = ""; };
 async function send() {
   const f = $("#orderForm"), bundle = Date.now().toString(36).slice(-4).toUpperCase();
+  const { count, discount, total } = listEstimate();
   const orders = LIST.map((g, i) => {
-    gi = i; use(g.state.catCode); ({ S, ADDS } = g.state);
-    const meta = orderMeta(f);
-    if (LIST.length > 1) meta.memo = `[묶음 ${bundle} · ${i + 1}/${LIST.length}] ${meta.memo}`.trim();
-    if (rateFor(LIST.length)) meta.memo = `${meta.memo} [수량 할인 ${rateFor(LIST.length) * 100}% · 묶음 합계 ${won(totalOf(LIST.map((x) => x.pkg)))}]`.trim();
-    return { meta, items: buildItems(), orderId: null, token: null, finished: false };
+    use(g.state.catCode); ({ S, ADDS } = g.state);
+    const meta = orderMeta(f, g.pkg);
+    if (count > 1) meta.memo = `[묶음 ${bundle} · ${i + 1}/${count}]${discount ? ` [옷 ${count}벌 · 수량 할인 ${won(discount)} · 묶음 합계 ${won(total)}]` : ""} ${meta.memo}`.trim();
+    meta.memo = actualProductMemo(meta); // 옛 서버의 가격표와 달라 실제 상품·금액을 늘 메모에 남긴다
+    return { draftId: g.id, meta, items: buildItems(), orderId: null, token: null, finished: false };
   });
-  JOB = { orders, items: orders.flatMap((o) => o.items) };
+  resetEditor();
+  JOB = { orders, total, items: orders.flatMap((o) => o.items) };
   go(4); await sendAll();
 }
 async function sendAll() {
@@ -417,8 +572,14 @@ async function sendAll() {
     if (failed) { renderSend("", `${failed}장을 보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요.`, false, true); return; }
     try {
       renderSend(stage(o, "접수 확인 중…"));
-      await API.post({ action: "finish", orderId: o.orderId, token: o.token });
-      o.finished = true; renderSend(stage(o, "접수 확인 중…"));
+      const last = o === JOB.orders[JOB.orders.length - 1]; // 접수 메일은 묶음당 한 통
+      await API.post({ action: "finish", orderId: o.orderId, token: o.token, ...(last ? { receipt: { ids: JOB.orders.map((x) => x.orderId), total: JOB.total } } : {}) });
+      o.finished = true;
+      const g = LIST.find((row) => row.id === o.draftId);
+      LIST = LIST.filter((row) => row.id !== o.draftId);
+      await writeDrafts((store) => store.delete(o.draftId));
+      releasePhotos(g?.state?.S || {});
+      renderSend(stage(o, "접수 확인 중…"));
     } catch (err) {
       renderSend("", `마무리하지 못했어요. ${err.message}`, false, true); return;
     }
@@ -427,13 +588,16 @@ async function sendAll() {
   await new Promise((ok) => setTimeout(ok, 600)); // 막대가 끝까지 차는 걸 보여 준다
   renderDone();
 }
-// 접수 서버가 콘텐츠 팩을 아직 모르면(새 버전 배포 전) 메모에 실제 상품을 적어 받는다. 배포 뒤에는 쓰이지 않는다
+function actualProductMemo(meta) {
+  const product = PRODUCTS[meta.package];
+  return `★실제 상품: ${product.name} ${won(product.price)} (패키지·금액 칸 무시) ${meta.memo}`.trim();
+}
+// 구버전 서버가 모르는 상품은 이미지 팩으로 접수하고 실제 상품은 메모 첫 줄에 남긴다.
 async function createOrder(meta) {
   try { return await API.post({ action: "create", order: meta }); }
   catch (err) {
-    if (meta.package !== "content" || !/패키지/.test(err.message)) throw err;
-    const memo = `★실제 상품: 콘텐츠 팩 249,900원 (패키지·금액 칸 무시) ${meta.memo}`.trim();
-    return API.post({ action: "create", order: { ...meta, package: "image", memo } });
+    if (meta.package === "image" || !/패키지/.test(err.message)) throw err;
+    return API.post({ action: "create", order: { ...meta, package: "image" } });
   }
 }
 async function sendPhotos(o) {
@@ -493,20 +657,65 @@ function renderDone() {
   go(5);
 }
 $("#another").onclick = () => { const f = $("#orderForm"), keep = { b: f.brand.value, w: f.who.value, e: f.email.value, p: f.phone.value, i: f.instagram.value };
-  f.reset(); f.brand.value = keep.b; f.who.value = keep.w; f.email.value = keep.e; f.phone.value = keep.p; f.instagram.value = keep.i; JOB = null; LIST = []; cat = null; gi = 0; go(0); };
+  f.reset(); f.brand.value = keep.b; f.who.value = keep.w; f.email.value = keep.e; f.phone.value = keep.p; f.instagram.value = keep.i; JOB = null; showList(); };
 
 // ---------- 시작 ----------
 const q = new URLSearchParams(location.search);
-// 메인에서 고른 패키지·수량을 그대로 가져온다
-if (KEYS.some((k) => q.has(k))) for (const k of KEYS) plan[k] = Math.min(20, Math.max(0, parseInt(q.get(k), 10) || 0));
-else if (KEYS.includes(q.get("pkg"))) for (const k of KEYS) plan[k] = k === q.get("pkg") ? 1 : 0;
-renderCats(); renderPlan(); go(0);
-if (q.get("cat") && C.categories[q.get("cat")]) { buildList(); openCat(q.get("cat")); }
-if (TEST) { $("#testFill").hidden = false; }
-$("#testFill").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "채우는 중…"; await testFill(); b.textContent = "테스트 사진으로 채우기"; b.disabled = false; };
-if (q.get("demo") && cat) testFill();
-if (q.get("face") && cat) { face = q.get("face"); render(); }
-if (q.get("step") === "3" && cat) { LIST = [LIST[0]]; save(); LIST[0].done = true; fillForm(); renderSum(); go(3); }
+async function start() {
+  go(0);
+  try {
+    db = await Drafts.open(TEST);
+    const rows = await Drafts.run(db, "readonly", (store) => store.getAll());
+    LIST = rows.map(restore);
+    if (LIST.length) lastDraftTime = Number(LIST[LIST.length - 1].id.split("-")[0]);
+    $("#draftNotice").textContent = "이 기기에만 임시저장돼요.";
+  } catch {
+    db = null;
+    storageUnavailable();
+  }
+  const keys = Object.keys(PRODUCTS);
+  const preset = q.get("pkg");
+  const seeded = [];
+  if (history.state?.draftPreset !== location.search) {
+    if (keys.some((k) => q.has(k))) {
+      for (const key of keys) {
+        const n = Math.min(99, Math.max(0, parseInt(q.get(key), 10) || 0));
+        for (let i = 0; i < n; i++) seeded.push(newGarment(key));
+      }
+    } else if (keys.includes(preset)) seeded.push(newGarment(preset));
+    if (seeded.length) {
+      LIST.push(...seeded);
+      const saved = await writeDrafts((store) => { seeded.forEach((g) => store.put(g)); });
+      if (saved) history.replaceState({ ...history.state, draftPreset: location.search }, "");
+    }
+  }
+  renderList();
+  $("#addGarment").disabled = false;
+  $("#testFill").hidden = !TEST;
+  const code = q.get("cat");
+  if (C.silhouettes[C.categories[code]?.silhouette]) {
+    editGarment(seeded[0] || LIST.find((g) => !g.state) || newGarment("full"));
+    openCat(code);
+    if (q.get("face") === "back") { face = "back"; render(); }
+    if (TEST && (q.get("demo") || q.get("step") === "3")) await fillTestPhotos();
+    if (TEST && q.get("step") === "3" && !LIST.some((g) => g !== editing)) {
+      await keepGarment(); resetEditor(); fillForm(); renderList(); $("#toInfo").click();
+    }
+  }
+}
+start();
+$("#testFill").onclick = fillTestPhotos;
+async function fillTestPhotos() {
+  if (!cat || testFilling) return;
+  testFilling = true;
+  const b = $("#testFill");
+  b.disabled = true; b.textContent = "채우는 중…"; $("#saveGarment").disabled = true;
+  try { await testFill(); }
+  finally {
+    b.textContent = "테스트 사진으로 채우기"; b.disabled = false;
+    testFilling = false; $("#saveGarment").disabled = false;
+  }
+}
 function fillForm() { const f = $("#orderForm"); f.brand.value = "테스트 브랜드"; f.who.value = "테스트 담당자"; f.email.value = "test@example.com"; f.consent.checked = true; }
 
 // 테스트 사진: 칸 이름이 적힌 1200px JPEG 를 만들어 칸마다 채운다 (실제 사진 대신 흐름 확인용)
@@ -518,15 +727,25 @@ async function testFill() {
     x.fillStyle = "rgba(0,0,0,.6)"; x.textAlign = "center"; x.font = "700 96px sans-serif"; x.fillText(label, 600, 600);
     x.font = "500 44px sans-serif"; x.fillText(`TEST · ${cat.name} · ${n}`, 600, 690);
     c.toBlob((b) => ok(new File([b], `test_${label}_${n}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.85); });
-  const fill = async (id, n = 1) => { for (let i = 0; i < n; i++) { const f = await ph(slotById(id).name.split("(")[0], 200 + i * 30, S[id].files.length + 1); S[id].files.push(f); S[id].photos.push(URL.createObjectURL(f)); } };
+  const fill = async (id, n = 1) => {
+    const s = S[id];
+    for (let i = s.files.length; i < n && countPhotos(S) < 40; i++) {
+      const f = await ph(slotById(id).name.split("(")[0], 200 + i * 30, i + 1);
+      s.files.push(f); s.photos.push(URL.createObjectURL(f)); s.none = false;
+    }
+  };
   for (const id of ["full_front", "full_back"]) await fill(id);
   for (const s of sil.slots.filter((s) => s.need === "req")) await fill(s.id);
-  for (const [i, s] of sil.slots.filter((s) => s.need === "ifany").entries()) i % 2 ? (S[s.id].none = true) : await fill(s.id);
-  await fill(sil.slots.find((s) => s.need === "req").id); // 다른 각도 1장
+  for (const [i, s] of sil.slots.filter((s) => s.need === "ifany" && !S[s.id].files.length).entries()) i % 2 ? (S[s.id].none = true) : await fill(s.id);
+  await fill(sil.slots.find((s) => s.need === "req").id, 2); // 다른 각도 1장
   await fill("fabric");
   const em = sil.slots.find((s) => s.need === "req" && S[s.id].files.length);
-  S[em.id].emph = { type: "봉제·스티치", memo: "테스트 강조 메모", at: 1 };
-  const id = "add_" + ++addSeq, pin = { face: "front", x: 150, y: 250 };
-  ADDS.push({ id, part: "OTHER", name: "테스트 패치", dir: "앞", pin }); S[id] = blank(); await fill(id);
-  active = em.id; render();
+  if (em && !S[em.id].emph && Object.values(S).filter((s) => s.emph).length < MAX_EMPH) {
+    S[em.id].emph = { type: "봉제·스티치", memo: "테스트 강조 메모", at: 1 };
+  }
+  if (ADDS.length < MAX_ADD && !ADDS.some((a) => a.name === "테스트 패치")) {
+    const id = "add_" + ++addSeq, pin = { face: "front", x: 150, y: 250 };
+    ADDS.push({ id, part: "OTHER", name: "테스트 패치", dir: "앞", pin }); S[id] = blank(); await fill(id);
+  }
+  active = em?.id; render();
 }

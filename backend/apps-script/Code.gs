@@ -18,7 +18,7 @@
  */
 
 const CFG = {
-  VERSION: "2026-12-09",
+  VERSION: "2026-12-10",
   ROOT_FOLDER: "tobebrander 고객데이터",
   REAL_FOLDER: "주문",
   TEST_FOLDER: "테스트",
@@ -26,8 +26,15 @@ const CFG = {
   MAX_PHOTOS: 40, // 주문 1건 최대 사진 수
   MAX_CREATES_PER_HOUR: 60, // 1시간에 받을 수 있는 신청 수 (스팸 막기)
   TOKEN_HOURS: 6, // 업로드 열쇠 유효 시간
+  SEND_RECEIPT: false, // 고객 접수 메일은 보류(2026-12-09). true 로 바꾸면 켜진다
+  MAIL_RESERVE: 10, // 하루 메일 한도에서 남겨 두는 수
   NOTIFY_OWNER: false, // true 면 신청이 끝날 때 시트 주인에게 메일 알림
-  PRICES: { image: 129900, content: 249900, full: 399900 },
+  PRICES: { nukki: 79000, concept: 99000, image: 129000, content: 299000, nukki_content: 378000, full: 399000 },
+};
+
+const PRODUCT_NAMES = {
+  nukki: "누끼 단품", concept: "컨셉샷 단품", image: "이미지 팩", content: "콘텐츠 팩",
+  nukki_content: "누끼 + 숏폼", full: "풀 패키지",
 };
 
 const SHEETS = {
@@ -82,7 +89,7 @@ function create_(o) {
   must_(o.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email), "이메일");
   must_(o.consent === true, "개인정보 수집·이용 동의");
   must_(o.category && o.category.name, "카테고리");
-  must_(CFG.PRICES[o.package], "패키지");
+  must_(Object.prototype.hasOwnProperty.call(CFG.PRICES, o.package), "패키지");
   const expected = Number(o.photoCount) || 0;
   must_(expected > 0 && expected <= CFG.MAX_PHOTOS, "사진 수(1~" + CFG.MAX_PHOTOS + "장)");
 
@@ -103,7 +110,7 @@ function create_(o) {
     const added = (o.slots || []).filter(function (s) { return s.added; }).map(function (s) { return s.name; }).join(", ");
     sheet_("주문").appendRow(safe_([
       now, orderId, "업로드 중", test ? "테스트" : "실제", o.brand, o.name || "", o.email, o.phone || "", o.instagram || "",
-      o.category.name, o.category.code || "", { image: "이미지 팩", content: "콘텐츠 팩", full: "풀 패키지" }[o.package], CFG.PRICES[o.package], "대기",
+      o.category.name, o.category.code || "", PRODUCT_NAMES[o.package], CFG.PRICES[o.package], "대기",
       expected, emph, added, o.memo || "", "동의 " + Utilities.formatDate(now, "Asia/Seoul", "yyyy-MM-dd HH:mm"), folder.getUrl(), "",
     ]));
 
@@ -188,10 +195,42 @@ function finish_(req) {
   PropertiesService.getScriptProperties().deleteProperty("o_" + req.orderId);
 
   if (CFG.NOTIFY_OWNER) {
-    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "[tobebrander] 새 신청 " + req.orderId,
+    try {
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "[tobebrander] 새 신청 " + req.orderId,
       (st.order.test ? "[테스트] " : "") + st.order.brand + " · " + st.order.category.name + " · 사진 " + files.length + "장\n" + folder.getUrl());
+    } catch (e) { console.error(e); } // 메일 한도를 넘어도 접수는 성공이다
+  }
+  if (CFG.SEND_RECEIPT && req.receipt) {
+    try { sendReceipt_(st.order, req.receipt); } catch (e) { console.error(e); } // 메일이 실패해도 접수는 성공이다
   }
   return { ok: true, orderId: req.orderId, photos: files.length };
+}
+
+// 고객 접수 메일. 개인 계정은 하루 100명까지라 여유분을 남긴다. 남용을 막으려고 고객이 적은 글은 본문에 넣지 않는다
+function sendReceipt_(order, receipt) {
+  if (/@example\.com$/i.test(order.email) || MailApp.getRemainingDailyQuota() <= CFG.MAIL_RESERVE) return;
+  const ids = (receipt.ids || []).filter(function (id) { return /^TB-\d{6}-[A-Z0-9]{4}$/.test(id); }).slice(0, 50);
+  const total = Math.max(0, Math.round(Number(receipt.total) || 0));
+  if (!ids.length) return;
+  MailApp.sendEmail({
+    to: order.email,
+    name: "tobebrander",
+    replyTo: "tobebrander@gmail.com",
+    subject: (order.test ? "[테스트] " : "") + "[tobebrander] 신청이 접수됐어요",
+    body: [
+      "신청해 주셔서 감사합니다.",
+      "",
+      "신청 번호: " + ids.join(", "),
+      "옷 " + ids.length + "벌 · 예상 금액 " + String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "원",
+      "",
+      "다음 순서",
+      "1. 사진을 확인한 뒤 결제 금액과 입금 계좌를 이메일로 안내해 드립니다.",
+      "2. 입금이 확인되면 제작을 시작해 5영업일 이내에 전달해 드립니다.",
+      "",
+      "문의: tobebrander@gmail.com",
+      "신청하신 적이 없다면 이 메일은 무시해 주세요.",
+    ].join("\n"),
+  });
 }
 
 // ---------- 랜딩 페이지 문의 ----------
